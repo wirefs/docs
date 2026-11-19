@@ -1,0 +1,33 @@
+---
+title: "Delete an asset"
+description: "Remove an asset and its marketability reports."
+openapi: "DELETE /api/assets/{id}/"
+---
+
+## Overview
+
+Deletes an asset from your portfolio. The asset's marketability reports are deleted with it.
+
+This endpoint accepts `Authorization: Bearer <token>` or `Api-Token: <token>`.
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Required | Description |
+| --------- | ------- | -------- | ----------- |
+| `id`      | integer | Yes      | Asset ID.   |
+
+---
+
+## Response
+
+```json
+{ "detail": "Assets successfully deleted." }
+```
+
+| Status | Meaning                                      |
+| ------ | -------------------------------------------- |
+| `200`  | Asset deleted.                               |
+| `403`  | The asset belongs to another organisation.   |
+| `404`  | Asset not found.                             |

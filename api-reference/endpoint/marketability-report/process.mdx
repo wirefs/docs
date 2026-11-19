@@ -1,0 +1,32 @@
+---
+title: "Process a marketability report"
+description: "Regenerate a report's content from the current asset data."
+openapi: "POST /api/marketability-report/{id}/process/"
+---
+
+## Overview
+
+Regenerates a marketability report's content from the asset's current data. Use it after you [update the asset](/api-reference/endpoint/assets/update) to bring the report up to date.
+
+The request has no body. The call waits until processing finishes, then returns the refreshed report.
+
+Requires `Authorization: Bearer <token>`. See [Authentication](/api-reference/endpoint/authentication).
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Required | Description              |
+| --------- | ------- | -------- | ------------------------ |
+| `id`      | integer | Yes      | Marketability report ID. |
+
+---
+
+## Response
+
+Returns `200 OK` with the report. See [Get a marketability report](/api-reference/endpoint/marketability-report/get) for the fields.
+
+| Status | Meaning                                                                         |
+| ------ | ------------------------------------------------------------------------------- |
+| `403`  | The report belongs to another organisation, or your plan doesn't cover the asset's country. |
+| `404`  | Report not found.                                                               |

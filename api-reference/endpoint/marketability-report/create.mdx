@@ -1,0 +1,93 @@
+---
+title: "Create a marketability report"
+description: "Start generating a marketability report for a property."
+openapi: "POST /api/marketability-report/"
+---
+
+## Overview
+
+Creates a marketability report for a property. The report covers the property's location, neighbourhood and points of interest, zoning, and a valuation based on comparable sale and rental listings.
+
+The response comes back straight away with `status: "created"`. The report is generated in the background. Poll [Get a marketability report](/api-reference/endpoint/marketability-report/get) until `status` is `draft`.
+
+Each new report counts towards your plan's report allowance.
+
+Requires `Authorization: Bearer <token>`. See [Authentication](/api-reference/endpoint/authentication).
+
+---
+
+## Choose the property
+
+Identify the property with exactly one of these fields. Sending none or more than one returns a `400`.
+
+| Field          | Use when                                                                                           |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `asset_id`     | The property is already an asset. See [Create an asset](/api-reference/endpoint/assets/create).    |
+| `reference_id` | The property is already an asset, and you want to find it by your own reference ID.                |
+| `asset_data`   | You want to send the property details in this request. The asset is created for you, or updated if one with the same `asset_data.reference_id` exists. |
+
+If the asset already has a report, that report is returned with `200 OK` instead of creating a new one. Send `force_recreate: true` to create a new report anyway.
+
+---
+
+## Body (application/json)
+
+| Field            | Type    | Description                                                                                         |
+| ---------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `asset_id`       | integer | ID of an existing asset.                                                                            |
+| `reference_id`   | string  | Your reference ID of an existing asset.                                                             |
+| `asset_data`     | object  | Property details. See below.                                                                        |
+| `radius`         | number  | Search radius for comparables, in km, from `0.5` to `20`. Can't be combined with `polygon`.         |
+| `polygon`        | array   | Area to search for comparables, as `[lon, lat]` pairs. At least 4 pairs; the first and last must match. Can't be combined with `radius`. |
+| `force_recreate` | boolean | Create a new report even if the asset already has one. Defaults to `false`.                         |
+| `notes`          | string  | Notes for the report, as valid HTML.                                                                |
+
+### `asset_data`
+
+`address`, `property_type`, `latitude` and `longitude` are required. `latitude` and `longitude` can be `null`, in which case they're geocoded from `address`.
+
+The object also accepts these optional fields, with the same meaning as on [Create an asset](/api-reference/endpoint/assets/create): `reference_id`, `title`, `listing_type`, `build_area`, `land_area`, `basement_area`, `covered_veranda_area`, `uncovered_veranda_area`, `construction_year`, `renovated`, `renovation_year`, `building_floor_count`, `floor_number`, `number_of_bedrooms`, `number_of_bathrooms`, `parking_space`, `storage_space`, `swimming_pool`, `road_access`, `condition`, `energy_class`, `view`, `heating_type`, `property_usage`, `right_of_ownership`, `registration_number`, `registration_block`, `registration_codes` and `notes`.
+
+---
+
+## Examples
+
+For an existing asset:
+
+```json
+{
+  "asset_id": 1234,
+  "radius": 1.5
+}
+```
+
+With the property details inline:
+
+```json
+{
+  "asset_data": {
+    "reference_id": "PRT-0002",
+    "address": "Ermou 10, Athens",
+    "property_type": "Apartment",
+    "latitude": 37.9757,
+    "longitude": 23.7339,
+    "build_area": 85,
+    "construction_year": 1985,
+    "floor_number": 3
+  }
+}
+```
+
+---
+
+## Response
+
+Returns the report. See [Get a marketability report](/api-reference/endpoint/marketability-report/get) for the fields.
+
+| Status | Meaning                                                                    |
+| ------ | -------------------------------------------------------------------------- |
+| `201`  | Report created. Generation continues in the background.                    |
+| `200`  | The asset already had a report, and it's returned unchanged.               |
+| `400`  | Validation error.                                                          |
+| `403`  | The asset belongs to another organisation, or your plan has no reports left. |
+| `404`  | No asset matches `asset_id` or `reference_id`.                             |

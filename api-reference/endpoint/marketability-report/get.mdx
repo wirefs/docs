@@ -1,0 +1,100 @@
+---
+title: "Get a marketability report"
+description: "Retrieve a marketability report, including its valuation and the full asset."
+openapi: "GET /api/marketability-report/{id}/"
+---
+
+## Overview
+
+Returns one marketability report, with the full [asset](/api-reference/endpoint/assets/get) embedded in `asset`.
+
+Requires `Authorization: Bearer <token>`. See [Authentication](/api-reference/endpoint/authentication).
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Required | Description             |
+| --------- | ------- | -------- | ----------------------- |
+| `id`      | integer | Yes      | Marketability report ID. |
+
+---
+
+## Report status
+
+| Status      | Meaning                                                     |
+| ----------- | ----------------------------------------------------------- |
+| `created`   | The report exists and is being generated.                   |
+| `draft`     | Generation finished. The report can be reviewed and edited. |
+| `completed` | The report has been finalised.                              |
+| `discarded` | The report was discarded.                                   |
+
+---
+
+## Response fields
+
+The response includes every stored field of the report. The most useful ones are below.
+
+### Report
+
+| Field                          | Type    | Description                                              |
+| ------------------------------ | ------- | -------------------------------------------------------- |
+| `id`                           | integer | Report ID.                                               |
+| `asset`                        | object  | The full asset.                                          |
+| `ref_asset_id`                 | string  | The asset's reference ID.                                |
+| `status`                       | string  | See [Report status](#report-status).                     |
+| `version`                      | string  | Report version.                                          |
+| `owner`                        | string  | Name of the organisation that owns the report.           |
+| `notes`                        | string  | Notes, as HTML.                                          |
+| `report_section_status`        | object  | Section name → whether that section is marked as done.   |
+| `created_at` / `modified_at`   | string  | ISO 8601 timestamps.                                     |
+
+### Property and location
+
+A snapshot of the property taken when the report was generated.
+
+| Field                                    | Type    | Description                                                       |
+| ---------------------------------------- | ------- | ----------------------------------------------------------------- |
+| `property_address`                       | string  | Address.                                                          |
+| `latitude` / `longitude`                 | number  | Coordinates.                                                      |
+| `region`, `regional_unit`, `municipality`, `municipal_unit`, `neighborhood` | object | `{ "id", "name_en", "name_gr" }`, or `null`. |
+| `property_type`                          | string  | Property type.                                                    |
+| `property_build_area`, `property_land_area` | string | Areas in m², as decimal strings.                              |
+| `property_construction_year`             | integer | Year built.                                                       |
+| `property_*`                             | various | Other property details copied from the asset.                     |
+
+### Analysis
+
+| Field                       | Type   | Description                                                                 |
+| --------------------------- | ------ | --------------------------------------------------------------------------- |
+| `property_description`      | object | Generated property description, as `{ "en", "el" }`.                        |
+| `neighborhood_description`  | object | Generated neighbourhood description, as `{ "en", "el" }`.                   |
+| `nearest_pois_description`  | object | Generated description of nearby amenities, as `{ "en", "el" }`.             |
+| `points_of_interest`        | array  | Nearby points of interest with `name`, `distance`, `place_type` and `selected`. |
+| `pricing_hotness_score`     | integer | How in-demand the local market is.                                         |
+| `pricing_liquidity_score`   | string | How easily the property is likely to sell, as a decimal string.             |
+| `zoning_*`                  | various | Zoning and planning data, such as `zoning_land_use`, `zoning_building_coefficient`, `zoning_coverage_ratio`, `zoning_max_height` and `zoning_max_no_of_floors`. |
+
+### Valuation (`similarity_report`)
+
+Valuation from comparable listings. `null` until the report has been generated.
+
+| Field                                         | Type   | Description                                              |
+| --------------------------------------------- | ------ | -------------------------------------------------------- |
+| `adjusted_price`                              | number | Estimated sale price.                                    |
+| `adjusted_price_sqm`                          | string | Estimated sale price per m².                             |
+| `price_range` / `price_sqm_range`             | array  | `[low, high]` sale price and price per m².               |
+| `adjusted_rental_price`                       | string | Estimated monthly rent.                                  |
+| `rental_adjusted_price_sqm`                   | string | Estimated monthly rent per m².                           |
+| `rental_price_range`                          | array  | `[low, high]` monthly rent.                              |
+| `adjusted_rental_yield` / `rental_yield_range`| string / array | Estimated gross rental yield and its range.      |
+| `sale_confidence_score` / `rent_confidence_score` | number | Confidence in the sale and rent estimates.         |
+| `average_similarity`                          | string | Average similarity of the comparables used.              |
+| `adjacent_municipalities_pricing`             | array  | `{ "municipality", "avg_price_sqm" }` for nearby municipalities. |
+| `statistics`                                  | object | Market statistics for the search area.                   |
+
+<Note>
+  `similarity_report.comparables` is always empty in this response. Export the report to get the selected comparables.
+</Note>
+
+A `404` means the report doesn't exist or you don't have access to it.

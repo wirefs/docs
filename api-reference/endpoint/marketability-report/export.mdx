@@ -1,0 +1,61 @@
+---
+title: "Export a marketability report"
+description: "Download a marketability report as a PDF, DOCX or HTML file."
+openapi: "POST /api/marketability-report/{id}/export/"
+---
+
+## Overview
+
+Renders a marketability report as a document and returns it as a file download. The export includes the comparables selected for the valuation.
+
+This endpoint accepts `Authorization: Bearer <token>` or `Api-Token: <token>`. Your account needs the export permission.
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Required | Description              |
+| --------- | ------- | -------- | ------------------------ |
+| `id`      | integer | Yes      | Marketability report ID. |
+
+---
+
+## Body (application/json)
+
+| Field                           | Type   | Required | Description                                                                       |
+| ------------------------------- | ------ | -------- | --------------------------------------------------------------------------------- |
+| `file_type`                     | string | Yes      | `pdf`, `docx` or `html`.                                                          |
+| `template_url`                  | string | No       | URL of your own DOCX template. Omit to use the default template.                  |
+| `export_options.language`       | string | No       | Report language, e.g. `en` or `el`.                                               |
+| `export_options.asset_file_ids` | array  | No       | IDs of [asset files](/api-reference/endpoint/assets/list-files) to include.       |
+
+---
+
+## Example
+
+```bash
+curl -X POST https://pandora.ask-wire.com/api/marketability-report/987/export/ \
+  -H "Api-Token: <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"file_type": "pdf", "export_options": {"language": "en"}}' \
+  -o report.pdf
+```
+
+---
+
+## Response
+
+On success, the response body is the file, sent as an attachment named `{id}_export.{file_type}`.
+
+On failure, the response is JSON:
+
+```json
+{ "error": "Template or asset file not found", "details": "..." }
+```
+
+| Status | Meaning                                                                       |
+| ------ | ----------------------------------------------------------------------------- |
+| `400`  | Invalid input, such as an unsupported `file_type`.                            |
+| `403`  | Your account lacks the export permission, or the report belongs to another organisation. |
+| `404`  | Report, template or asset file not found.                                     |
+| `500`  | The export failed.                                                            |

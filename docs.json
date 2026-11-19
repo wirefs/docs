@@ -27,6 +27,33 @@
             "expanded": true
           },
           {
+            "group": "Assets",
+            "pages": [
+              "api-reference/endpoint/assets/list",
+              "api-reference/endpoint/assets/create",
+              "api-reference/endpoint/assets/get",
+              "api-reference/endpoint/assets/update",
+              "api-reference/endpoint/assets/delete",
+              "api-reference/endpoint/assets/list-files",
+              "api-reference/endpoint/assets/upload-files",
+              "api-reference/endpoint/assets/delete-file"
+            ],
+            "expanded": true
+          },
+          {
+            "group": "Marketability report",
+            "pages": [
+              "api-reference/endpoint/marketability-report/list",
+              "api-reference/endpoint/marketability-report/create",
+              "api-reference/endpoint/marketability-report/get",
+              "api-reference/endpoint/marketability-report/update",
+              "api-reference/endpoint/marketability-report/delete",
+              "api-reference/endpoint/marketability-report/process",
+              "api-reference/endpoint/marketability-report/export"
+            ],
+            "expanded": true
+          },
+          {
             "group": "Geocoding",
             "pages": [
               "api-reference/endpoint/geocoding",

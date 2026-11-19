@@ -1,0 +1,85 @@
+---
+title: "List assets"
+description: "List the assets in your organisation's portfolio, with optional filters."
+openapi: "GET /api/assets/"
+---
+
+## Overview
+
+Returns the assets that belong to your organisation, newest first. Each asset includes the ID and status of its latest marketability report.
+
+Results are paginated. The default page size is `10`, with a maximum of `300`. Send `page=all` to get every result as a plain array.
+
+This endpoint accepts either authentication method:
+
+- `Authorization: Bearer <token>`. See [Authentication](/api-reference/endpoint/authentication).
+- `Api-Token: <token>`, using an API token issued by Ask Wire.
+
+---
+
+## Query parameters
+
+### Pagination
+
+| Parameter   | Type              | Default | Description                                               |
+| ----------- | ----------------- | ------- | --------------------------------------------------------- |
+| `page`      | integer or `all`  | `1`     | Page number. `all` returns every result without paging.  |
+| `page_size` | integer           | `10`    | Results per page. Maximum is `300`.                       |
+
+### Filters
+
+All filters are optional and can be combined.
+
+| Parameter                     | Type    | Description                                                      |
+| ----------------------------- | ------- | ---------------------------------------------------------------- |
+| `id`                          | integer | Exact asset ID.                                                  |
+| `country`                     | string  | `greece` or `cyprus`.                                            |
+| `portfolio`                   | string  | Portfolio name. Case-insensitive exact match.                    |
+| `property_type`               | string  | Property type, e.g. `Apartment`. Case-insensitive.               |
+| `purpose`                     | string  | `property_management` or `valuation`.                            |
+| `municipality_ids`            | string  | Comma-separated municipality IDs, e.g. `12,15`.                  |
+| `renovated`                   | boolean | Whether the property has been renovated.                         |
+| `min_price` / `max_price`     | number  | Price range.                                                     |
+| `build_area_min` / `build_area_max` | number | Built area range in m².                                  |
+| `land_area_min` / `land_area_max`   | number | Land area range in m².                                   |
+| `min_floor_number` / `max_floor_number` | integer | Floor number range.                                 |
+| `min_bedrooms` / `max_bedrooms` | integer | Bedroom count range.                                           |
+| `min_construction_year` / `max_construction_year` | integer | Construction year range.                  |
+| `registration_number`         | string  | Partial match, case-insensitive.                                 |
+| `registration_code`           | string  | Registration code (e.g. KAEK). Exact match, case-insensitive.    |
+| `sheet` / `plan` / `parcel_number` | string | Cyprus cadastral identifiers of the linked parcel.         |
+| `marketability_report_id`     | integer | Only the asset that has this marketability report.               |
+| `marketability_report_status` | string  | Status of the latest report: `created`, `draft`, `completed`, `discarded`. |
+
+---
+
+## Response
+
+```json
+{
+  "count": 42,
+  "next": "https://pandora.ask-wire.com/api/assets/?page=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 1234,
+      "ref_asset_id": "PRT-0001",
+      "reference_id": "PRT-0001",
+      "portfolio": "Athens residential",
+      "property_type": "Apartment",
+      "address": "Ermou 10, Athens",
+      "latitude": 37.9757,
+      "longitude": 23.7339,
+      "municipality": { "id": 12, "name_en": "Athens" },
+      "build_area": 85,
+      "price": 210000,
+      "files": [],
+      "marketability_report_id": 987,
+      "marketability_report_status": "draft",
+      "adjusted_price_sqm": 2450.0
+    }
+  ]
+}
+```
+
+See [Get an asset](/api-reference/endpoint/assets/get) for the full list of asset fields.

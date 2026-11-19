@@ -1,0 +1,33 @@
+---
+title: "Delete an asset file"
+description: "Remove a single document from an asset."
+openapi: "DELETE /api/assets/files/{file_id}/"
+---
+
+## Overview
+
+Deletes one file attached to an asset. Get file IDs from [List asset files](/api-reference/endpoint/assets/list-files).
+
+Requires `Authorization: Bearer <token>`. See [Authentication](/api-reference/endpoint/authentication).
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Required | Description    |
+| --------- | ------- | -------- | -------------- |
+| `file_id` | integer | Yes      | Asset file ID. |
+
+---
+
+## Response
+
+```json
+{ "detail": "Files successfully deleted." }
+```
+
+| Status | Meaning                                                |
+| ------ | ------------------------------------------------------ |
+| `200`  | File deleted.                                          |
+| `403`  | The file belongs to another organisation's asset.      |
+| `404`  | File not found.                                        |

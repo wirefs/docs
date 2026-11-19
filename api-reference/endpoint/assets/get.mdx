@@ -1,0 +1,44 @@
+---
+title: "Get an asset"
+description: "Retrieve a single asset by ID."
+openapi: "GET /api/assets/{id}/"
+---
+
+## Overview
+
+Returns one asset from your organisation's portfolio, including its attached files and a summary of its latest marketability report.
+
+This endpoint accepts `Authorization: Bearer <token>` or `Api-Token: <token>`.
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Required | Description |
+| --------- | ------- | -------- | ----------- |
+| `id`      | integer | Yes      | Asset ID.   |
+
+---
+
+## Response
+
+The response contains every field you can set on [Create an asset](/api-reference/endpoint/assets/create), plus these fields:
+
+| Field                          | Type    | Description                                                         |
+| ------------------------------ | ------- | ------------------------------------------------------------------- |
+| `id`                           | integer | Asset ID.                                                           |
+| `ref_asset_id`                 | string  | Same value as `reference_id`.                                       |
+| `municipality`                 | object  | `{ "id", "name_en" }` of the geocoded municipality.                 |
+| `municipal_unit`               | object  | `{ "id", "name_en" }` of the geocoded municipal unit.               |
+| `region` / `regional_unit` / `neighborhood` | integer | Geocoded administrative division IDs.                 |
+| `price_per_sqm`                | number  | Price per m².                                                       |
+| `registration_codes`           | array   | `{ "id", "code", "country" }` objects.                              |
+| `sub_assets`                   | array   | Related sub-assets, each with `property_type`, `description` and `price`. |
+| `files`                        | array   | Attached files. See [List asset files](/api-reference/endpoint/assets/list-files). |
+| `marketability_report_id`      | integer | ID of the latest marketability report, or `null`.                   |
+| `marketability_report_status`  | string  | Status of the latest report: `created`, `draft`, `completed` or `discarded`. |
+| `adjusted_price_sqm`           | number  | Adjusted price per m² from the latest report, or `null`.            |
+| `created_by`                   | string  | ID of the user who created the asset.                               |
+| `created_at` / `modified_at`   | string  | ISO 8601 timestamps.                                                |
+
+A `404` means no asset with this ID exists in your organisation.

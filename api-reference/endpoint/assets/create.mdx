@@ -1,0 +1,119 @@
+---
+title: "Create an asset"
+description: "Add a property to your organisation's portfolio."
+openapi: "POST /api/assets/"
+---
+
+## Overview
+
+Creates an asset, which is a property in your portfolio. You can attach supporting documents in the same request. Once the asset exists, you can [create a marketability report](/api-reference/endpoint/marketability-report/create) for it.
+
+Send the request as `multipart/form-data`.
+
+This endpoint accepts `Authorization: Bearer <token>` or `Api-Token: <token>`.
+
+<Note>
+  Send `address` and the location fields are filled in for you. `municipality`, `municipal_unit`, `region`, `regional_unit`, `neighborhood`, `latitude` and `longitude` are geocoded from the address.
+</Note>
+
+<Warning>
+  `notes` must be valid HTML, for example `<p>Vacant since 2024</p>`. Plain text returns a `400`.
+</Warning>
+
+---
+
+## Body (multipart/form-data)
+
+`property_type` is the only required field.
+
+### Identification
+
+| Field          | Type   | Description                                                                 |
+| -------------- | ------ | --------------------------------------------------------------------------- |
+| `reference_id` | string | Your own ID for the property. Returned as both `reference_id` and `ref_asset_id`. |
+| `portfolio`    | string | Portfolio the property belongs to.                                          |
+| `purpose`      | string | `property_management` (default) or `valuation`.                             |
+| `title`        | string | Short title.                                                                |
+| `description`  | string | Free-text description.                                                      |
+| `notes`        | string | Internal notes, as HTML.                                                    |
+
+### Location
+
+| Field        | Type   | Description                                       |
+| ------------ | ------ | ------------------------------------------------- |
+| `country`    | string | `greece` or `cyprus`.                             |
+| `address`    | string | Full address. Drives automatic geocoding.         |
+| `latitude`   | number | Latitude. Overrides the geocoded value.           |
+| `longitude`  | number | Longitude. Overrides the geocoded value.          |
+| `district`   | string | District name.                                    |
+| `zone_name`  | string | Zone name.                                        |
+| `parcel_id`  | string | Cyprus parcel ID.                                 |
+
+### Property details
+
+| Field                    | Type    | Description                                                                                           |
+| ------------------------ | ------- | ----------------------------------------------------------------------------------------------------- |
+| `property_type`          | string  | **Required.** `Apartment`, `House`, `Field`, `Plot`, `Warehouse`, `Shop`, `Office`, `Storage`, `Retail`, `Right to Build`, `Parking space` or `Other`. |
+| `property_usage`         | string  | Intended use, e.g. `residential`.                                                                     |
+| `listing_type`           | string  | `rent`, `sale` or `sold`.                                                                             |
+| `listing_status`         | string  | `active` or `inactive`.                                                                               |
+| `price`                  | number  | Asking or listed price.                                                                               |
+| `build_area`             | number  | Built area in m².                                                                                     |
+| `land_area`              | number  | Land area in m².                                                                                      |
+| `basement_area`          | number  | Basement area in m².                                                                                  |
+| `covered_veranda_area`   | number  | Covered veranda area in m².                                                                           |
+| `uncovered_veranda_area` | number  | Uncovered veranda area in m².                                                                         |
+| `construction_year`      | integer | Year built.                                                                                           |
+| `renovated`              | boolean | Whether the property has been renovated.                                                              |
+| `renovation_year`        | integer | Year of the latest renovation.                                                                        |
+| `building_floor_count`   | integer | Floors in the building.                                                                               |
+| `floor_number`           | integer | Floor the property is on.                                                                             |
+| `number_of_bedrooms`     | integer | Bedrooms.                                                                                             |
+| `number_of_bathrooms`    | integer | Bathrooms.                                                                                            |
+| `parking_space`          | integer | Parking spaces.                                                                                       |
+| `storage_space`          | integer | Storage spaces.                                                                                       |
+| `garden`                 | boolean | Has a garden.                                                                                         |
+| `swimming_pool`          | boolean | Has a swimming pool.                                                                                  |
+| `road_access`            | boolean | Has road access. Defaults to `true`.                                                                  |
+| `heating_type`           | string  | e.g. `autonomous (Gas)`, `central (Oil)`, `heatpump`.                                                 |
+| `cooling_type`           | string  | Cooling system.                                                                                       |
+| `energy_class`           | string  | e.g. `A+`, `B`, `G`.                                                                                  |
+| `condition`              | string  | e.g. `poor`, `fair`, `good`.                                                                          |
+| `view`                   | string  | e.g. `poor`, `fair`, `good`.                                                                          |
+| `right_of_ownership`     | string  | Ownership right held.                                                                                 |
+| `coverage_ratio`         | number  | Plot coverage ratio.                                                                                  |
+| `building_coefficient`   | number  | Plot building coefficient.                                                                            |
+| `registration_number`    | string  | Land registry number.                                                                                 |
+| `registration_block`     | string  | Land registry block.                                                                                  |
+
+### Files and images
+
+| Field    | Type         | Description                                                                                                  |
+| -------- | ------------ | ------------------------------------------------------------------------------------------------------------ |
+| `files`  | file (multiple) | Documents to attach. Repeat the field once per file. Up to 10 files: PDF, DOCX, JPG, PNG or ZIP, 25 MB each. |
+| `images` | string (multiple) | Public `http(s)` URLs of JPEG or PNG images. Repeat the field once per URL, up to 25. The images are downloaded in the background. |
+
+---
+
+## Example
+
+```bash
+curl -X POST https://pandora.ask-wire.com/api/assets/ \
+  -H "Api-Token: <token>" \
+  -F property_type=Apartment \
+  -F address="Ermou 10, Athens" \
+  -F reference_id=PRT-0001 \
+  -F build_area=85 \
+  -F files=@floorplan.pdf
+```
+
+---
+
+## Response
+
+Returns `201 Created` with the new asset. See [Get an asset](/api-reference/endpoint/assets/get) for the response fields.
+
+| Status | Meaning                                                    |
+| ------ | ---------------------------------------------------------- |
+| `400`  | A field or file failed validation.                         |
+| `403`  | Your plan doesn't allow more assets.                       |

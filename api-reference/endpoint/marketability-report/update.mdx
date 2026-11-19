@@ -1,0 +1,76 @@
+---
+title: "Update a marketability report"
+description: "Edit a report's descriptions, scores and section progress."
+openapi: "PATCH /api/marketability-report/{id}/"
+---
+
+## Overview
+
+Updates the editable parts of a marketability report. Only the fields below can be changed; sending any other field returns a `400`.
+
+Requires `Authorization: Bearer <token>`. See [Authentication](/api-reference/endpoint/authentication).
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Required | Description              |
+| --------- | ------- | -------- | ------------------------ |
+| `id`      | integer | Yes      | Marketability report ID. |
+
+---
+
+## Body (application/json)
+
+| Field                      | Type    | Description                                                                 |
+| -------------------------- | ------- | --------------------------------------------------------------------------- |
+| `property_description`     | object  | `{ "en": "...", "el": "..." }`. HTML is sanitised.                          |
+| `neighborhood_description` | object  | `{ "en": "...", "el": "..." }`. HTML is sanitised.                          |
+| `nearest_pois_description` | object  | `{ "en": "...", "el": "..." }`. HTML is sanitised.                          |
+| `report_section_status`    | object  | Section name → `true`/`false`, to mark sections as done.                    |
+| `pricing_hotness_score`    | integer | Market demand score.                                                        |
+| `pricing_liquidity_score`  | number  | Liquidity score.                                                            |
+| `point_of_interest_ids`    | array   | IDs from `points_of_interest` to mark as selected. Must be sent on its own. |
+| `translate`                | object  | Machine-translate text fields. See below.                                   |
+
+### Section names
+
+`executive_summary`, `economy_overview`, `real_estate_market_overview`, `country_analysis`, `regional_analysis`, `municipal_analysis`, `neighbourhood_analysis`, `local_market_dynamics`, `adjacent_area_comparison`, `market_dynamics`, `property`, `local_amenities`, `property_description`, `urban_planning_and_zoning`, `opinion_of_value`, `market_liquidity_assessment`, `opinion_of_rent`.
+
+### Translation
+
+`translate` fills in other languages of a description from its existing text.
+
+| Field       | Type  | Description                                                     |
+| ----------- | ----- | --------------------------------------------------------------- |
+| `fields`    | array | `property_description` and/or `nearest_pois_description`.       |
+| `languages` | array | Target languages: `en` and/or `el`.                             |
+
+---
+
+## Examples
+
+```json
+{
+  "property_description": { "en": "<p>Bright third-floor apartment.</p>" },
+  "report_section_status": { "property_description": true }
+}
+```
+
+```json
+{
+  "translate": { "fields": ["property_description"], "languages": ["el"] }
+}
+```
+
+---
+
+## Response
+
+Returns `200 OK` with the updated report. Unlike [Get a marketability report](/api-reference/endpoint/marketability-report/get), `asset` is the asset ID, not the full object.
+
+| Status | Meaning                                                   |
+| ------ | --------------------------------------------------------- |
+| `400`  | Validation error, or a field that can't be updated.       |
+| `403`  | The report belongs to another organisation.               |
+| `404`  | Report not found.                                         |

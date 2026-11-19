@@ -1,0 +1,55 @@
+---
+title: "List marketability reports"
+description: "List your organisation's marketability reports."
+openapi: "GET /api/marketability-report/"
+---
+
+## Overview
+
+Returns marketability reports, newest first.
+
+Which reports you see depends on your role. Admins and managers see all of the organisation's reports. Other users see the reports they created or are assigned to.
+
+Results are paginated. The default page size is `10`, with a maximum of `300`. Send `page=all` to get every result as a plain array.
+
+Requires `Authorization: Bearer <token>`. See [Authentication](/api-reference/endpoint/authentication).
+
+---
+
+## Query parameters
+
+| Parameter   | Type             | Default | Description                                              |
+| ----------- | ---------------- | ------- | -------------------------------------------------------- |
+| `page`      | integer or `all` | `1`     | Page number. `all` returns every result without paging. |
+| `page_size` | integer          | `10`    | Results per page. Maximum is `300`.                      |
+
+---
+
+## Response
+
+```json
+{
+  "count": 12,
+  "next": "https://pandora.ask-wire.com/api/marketability-report/?page=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 987,
+      "asset": 1234,
+      "ref_asset_id": "PRT-0001",
+      "status": "draft",
+      "property_address": "Ermou 10, Athens",
+      "property_type": "Apartment",
+      "municipality": { "id": 12, "name_en": "Athens", "name_gr": "Αθηναίων" },
+      "pricing_liquidity_score": "7.40",
+      "similarity_report": {
+        "adjusted_price": 208000.0,
+        "adjusted_price_sqm": "2447.0588",
+        "price_range": [195000.0, 221000.0]
+      }
+    }
+  ]
+}
+```
+
+See [Get a marketability report](/api-reference/endpoint/marketability-report/get) for the full list of fields.

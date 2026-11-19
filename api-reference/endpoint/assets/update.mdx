@@ -1,0 +1,59 @@
+---
+title: "Update an asset"
+description: "Change some of an asset's fields, or attach more files."
+openapi: "PATCH /api/assets/{id}/"
+---
+
+## Overview
+
+Partially updates an asset. Send only the fields you want to change; everything else stays as it is.
+
+Send `application/json`, or `multipart/form-data` if you're also attaching files.
+
+This endpoint accepts `Authorization: Bearer <token>` or `Api-Token: <token>`.
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Required | Description |
+| --------- | ------- | -------- | ----------- |
+| `id`      | integer | Yes      | Asset ID.   |
+
+---
+
+## Body
+
+Accepts any field from [Create an asset](/api-reference/endpoint/assets/create), plus:
+
+| Field                | Type            | Description                                                                                      |
+| -------------------- | --------------- | ------------------------------------------------------------------------------------------------ |
+| `registration_codes` | array of string | Registration codes, e.g. KAEK. Replaces the existing list.                                        |
+| `files`              | file (multiple) | Documents to add to the asset. `multipart/form-data` only. Existing files are kept.              |
+| `images`             | array of string | Image URLs. Replaces the whole list. Send an empty list to remove all URL images.                |
+
+<Warning>
+  `notes` must be valid HTML. Invalid notes make the update fail.
+</Warning>
+
+### Example
+
+```bash
+curl -X PATCH https://pandora.ask-wire.com/api/assets/1234/ \
+  -H "Api-Token: <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"price": 199000, "condition": "good"}'
+```
+
+---
+
+## Response
+
+Returns `200 OK` with the updated asset. See [Get an asset](/api-reference/endpoint/assets/get) for the fields.
+
+| Status | Meaning                                      |
+| ------ | -------------------------------------------- |
+| `400`  | A field or file failed validation.           |
+| `403`  | The asset belongs to another organisation.   |
+| `404`  | Asset not found.                             |
+| `500`  | The update failed.                           |

@@ -1,0 +1,51 @@
+---
+title: "Upload asset files"
+description: "Attach documents to an existing asset."
+openapi: "POST /api/assets/{asset_id}/files/"
+---
+
+## Overview
+
+Attaches one or more files to an asset. Existing files are kept.
+
+Send the request as `multipart/form-data`, repeating the `files` field once per file.
+
+Requires `Authorization: Bearer <token>`. See [Authentication](/api-reference/endpoint/authentication).
+
+---
+
+## Path parameters
+
+| Parameter  | Type    | Required | Description |
+| ---------- | ------- | -------- | ----------- |
+| `asset_id` | integer | Yes      | Asset ID.   |
+
+---
+
+## Body (multipart/form-data)
+
+| Field   | Type            | Required | Description                                                         |
+| ------- | --------------- | -------- | ------------------------------------------------------------------- |
+| `files` | file (multiple) | Yes      | Up to 10 files per request: PDF, DOCX, JPG, PNG or ZIP, 25 MB each. |
+
+```bash
+curl -X POST https://pandora.ask-wire.com/api/assets/1234/files/ \
+  -H "Authorization: Bearer <token>" \
+  -F files=@title-deed.pdf \
+  -F files=@photo.jpg
+```
+
+---
+
+## Response
+
+```json
+{ "status": "success" }
+```
+
+| Status | Meaning                                      |
+| ------ | -------------------------------------------- |
+| `201`  | Files uploaded.                              |
+| `400`  | Too many files, a file is too large, or a type isn't allowed. |
+| `403`  | The asset belongs to another organisation.   |
+| `404`  | Asset not found.                             |

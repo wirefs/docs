@@ -1,0 +1,29 @@
+---
+title: "Delete a marketability report"
+description: "Discard a marketability report."
+openapi: "DELETE /api/marketability-report/{id}/"
+---
+
+## Overview
+
+Deletes a marketability report and its valuation. The asset itself is kept, so you can [create a new report](/api-reference/endpoint/marketability-report/create) for it later.
+
+Requires `Authorization: Bearer <token>`. See [Authentication](/api-reference/endpoint/authentication).
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Required | Description              |
+| --------- | ------- | -------- | ------------------------ |
+| `id`      | integer | Yes      | Marketability report ID. |
+
+---
+
+## Response
+
+| Status | Meaning                                       |
+| ------ | --------------------------------------------- |
+| `204`  | Report deleted. No response body.             |
+| `403`  | The report belongs to another organisation.   |
+| `404`  | Report not found.                             |

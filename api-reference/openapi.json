@@ -2121,6 +2121,1480 @@
           }
         }
       }
+    },
+    "/api/assets/": {
+      "get": {
+        "summary": "List assets",
+        "operationId": "listAssets",
+        "tags": [
+          "Assets"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "Lists your organisation's assets, newest first, with optional filters.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number. Send `all` to return every result as a plain array, without pagination metadata.",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "all"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "description": "Results per page. Defaults to `10`, maximum `300`.",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 300
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "Exact asset ID.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "description": "Country, case-insensitive.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "greece",
+                "cyprus"
+              ]
+            }
+          },
+          {
+            "name": "portfolio",
+            "in": "query",
+            "required": false,
+            "description": "Portfolio name, exact match, case-insensitive.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "property_type",
+            "in": "query",
+            "required": false,
+            "description": "Property type, exact match, case-insensitive.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "description": "Asset purpose, case-insensitive.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "property_management",
+                "valuation"
+              ]
+            }
+          },
+          {
+            "name": "municipality_ids",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated municipality IDs, e.g. `12,15`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "renovated",
+            "in": "query",
+            "required": false,
+            "description": "Whether the property has been renovated.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "min_price",
+            "in": "query",
+            "required": false,
+            "description": "Minimum price.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "max_price",
+            "in": "query",
+            "required": false,
+            "description": "Maximum price.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "build_area_min",
+            "in": "query",
+            "required": false,
+            "description": "Minimum built area in m².",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "build_area_max",
+            "in": "query",
+            "required": false,
+            "description": "Maximum built area in m².",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "land_area_min",
+            "in": "query",
+            "required": false,
+            "description": "Minimum land area in m².",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "land_area_max",
+            "in": "query",
+            "required": false,
+            "description": "Maximum land area in m².",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "min_floor_number",
+            "in": "query",
+            "required": false,
+            "description": "Minimum floor number.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "max_floor_number",
+            "in": "query",
+            "required": false,
+            "description": "Maximum floor number.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "min_bedrooms",
+            "in": "query",
+            "required": false,
+            "description": "Minimum number of bedrooms.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "max_bedrooms",
+            "in": "query",
+            "required": false,
+            "description": "Maximum number of bedrooms.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "min_construction_year",
+            "in": "query",
+            "required": false,
+            "description": "Earliest construction year.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "max_construction_year",
+            "in": "query",
+            "required": false,
+            "description": "Latest construction year.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "registration_number",
+            "in": "query",
+            "required": false,
+            "description": "Registration number, partial match, case-insensitive.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "registration_code",
+            "in": "query",
+            "required": false,
+            "description": "Registration code (e.g. KAEK), exact match, case-insensitive.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sheet",
+            "in": "query",
+            "required": false,
+            "description": "Cyprus cadastral sheet of the linked parcel.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "plan",
+            "in": "query",
+            "required": false,
+            "description": "Cyprus cadastral plan of the linked parcel.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parcel_number",
+            "in": "query",
+            "required": false,
+            "description": "Cyprus parcel number of the linked parcel.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "marketability_report_id",
+            "in": "query",
+            "required": false,
+            "description": "Only assets that have this marketability report.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "marketability_report_status",
+            "in": "query",
+            "required": false,
+            "description": "Status of the asset's latest marketability report.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created",
+                "draft",
+                "completed",
+                "discarded"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of assets, or a plain array when `page=all`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedAssetsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create an asset",
+        "operationId": "createAsset",
+        "tags": [
+          "Assets"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "Creates an asset in your organisation's portfolio. Send `multipart/form-data`; files can be attached in the same request.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetCreateInput"
+              },
+              "encoding": {
+                "files": {
+                  "contentType": "application/pdf, application/vnd.openxmlformats-officedocument.wordprocessingml.document, image/jpeg, image/png, application/zip"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created asset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your plan doesn't allow more assets.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Asset ID.",
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Get an asset",
+        "operationId": "getAsset",
+        "tags": [
+          "Assets"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The asset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No asset with this ID in your organisation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update an asset",
+        "operationId": "updateAsset",
+        "tags": [
+          "Assets"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "Partially updates an asset. Send only the fields you want to change.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetUpdateInput"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetUpdateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated asset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The asset belongs to another organisation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Asset not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The update failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete an asset",
+        "operationId": "deleteAsset",
+        "tags": [
+          "Assets"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "Deletes an asset together with its marketability reports.",
+        "responses": {
+          "200": {
+            "description": "Asset deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailMessage"
+                },
+                "example": {
+                  "detail": "Assets successfully deleted."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The asset belongs to another organisation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Asset not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets/{asset_id}/files/": {
+      "parameters": [
+        {
+          "name": "asset_id",
+          "in": "path",
+          "required": true,
+          "description": "Asset ID.",
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "get": {
+        "summary": "List asset files",
+        "operationId": "listAssetFiles",
+        "tags": [
+          "Assets"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number. Send `all` to return every result as a plain array, without pagination metadata.",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "all"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "description": "Results per page. Defaults to `10`, maximum `300`.",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 300
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Files attached to the asset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "previous": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AssetFile"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Upload asset files",
+        "operationId": "uploadAssetFiles",
+        "tags": [
+          "Assets"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "files"
+                ],
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "Up to 10 files (PDF, DOCX, JPG, PNG, ZIP), 25 MB each."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Files uploaded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "status": "success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid file count, size or type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The asset belongs to another organisation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Asset not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets/files/{file_id}/": {
+      "parameters": [
+        {
+          "name": "file_id",
+          "in": "path",
+          "required": true,
+          "description": "Asset file ID.",
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "delete": {
+        "summary": "Delete an asset file",
+        "operationId": "deleteAssetFile",
+        "tags": [
+          "Assets"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailMessage"
+                },
+                "example": {
+                  "detail": "Files successfully deleted."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The file belongs to another organisation's asset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "File not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/marketability-report/": {
+      "get": {
+        "summary": "List marketability reports",
+        "operationId": "listMarketabilityReports",
+        "tags": [
+          "Marketability report"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number. Send `all` to return every result as a plain array, without pagination metadata.",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "all"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "description": "Results per page. Defaults to `10`, maximum `300`.",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 300
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of reports, or a plain array when `page=all`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedMarketabilityReportsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a marketability report",
+        "operationId": "createMarketabilityReport",
+        "tags": [
+          "Marketability report"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Creates a marketability report for an asset and starts generating it in the background. If the asset already has a report and `force_recreate` is false, returns the existing report.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketabilityReportCreateInput"
+              },
+              "example": {
+                "asset_id": 1234,
+                "radius": 1.5
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The asset already had a report. It's returned unchanged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketabilityReport"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Report created. Generation continues in the background.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketabilityReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The asset belongs to another organisation, or your plan has no reports left.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Asset not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/marketability-report/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Marketability report ID.",
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Get a marketability report",
+        "operationId": "getMarketabilityReport",
+        "tags": [
+          "Marketability report"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report, with the full asset embedded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketabilityReportDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Report not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update a marketability report",
+        "operationId": "updateMarketabilityReport",
+        "tags": [
+          "Marketability report"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketabilityReportUpdateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketabilityReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error, or a field that can't be updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The report belongs to another organisation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Report not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a marketability report",
+        "operationId": "deleteMarketabilityReport",
+        "tags": [
+          "Marketability report"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Report deleted."
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The report belongs to another organisation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Report not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/marketability-report/{id}/process/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Marketability report ID.",
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Process a marketability report",
+        "operationId": "processMarketabilityReport",
+        "tags": [
+          "Marketability report"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Regenerates the report's content from the current asset data and returns the refreshed report. No request body.",
+        "responses": {
+          "200": {
+            "description": "The refreshed report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketabilityReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The report belongs to another organisation, or your plan doesn't cover the asset's country.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Report not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/marketability-report/{id}/export/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Marketability report ID.",
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Export a marketability report",
+        "operationId": "exportMarketabilityReport",
+        "tags": [
+          "Marketability report"
+        ],
+        "servers": [
+          {
+            "url": "https://pandora.ask-wire.com"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "Renders the report as a PDF, DOCX or HTML file and returns it as a download.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketabilityReportExportInput"
+              },
+              "example": {
+                "file_type": "pdf",
+                "export_options": {
+                  "language": "en"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The exported file, sent as an attachment named `{id}_export.{file_type}`.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your account lacks the export permission, or the report belongs to another organisation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Report, template or asset file not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The export failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2637,6 +4111,1481 @@
             ]
           }
         }
+      },
+      "AssetCreateInput": {
+        "type": "object",
+        "required": [
+          "property_type"
+        ],
+        "properties": {
+          "portfolio": {
+            "type": "string",
+            "description": "Portfolio the property belongs to."
+          },
+          "reference_id": {
+            "type": "string",
+            "description": "Your own reference ID for the property. Returned as `ref_asset_id` too."
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "property_management",
+              "valuation"
+            ],
+            "default": "property_management"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string",
+            "description": "Internal notes. Must be valid HTML, e.g. `<p>text</p>`."
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "greece",
+              "cyprus"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "description": "Full address. Location fields are geocoded from it."
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "district": {
+            "type": "string"
+          },
+          "zone_name": {
+            "type": "string"
+          },
+          "property_type": {
+            "type": "string",
+            "enum": [
+              "Apartment",
+              "House",
+              "Field",
+              "Plot",
+              "Warehouse",
+              "Shop",
+              "Office",
+              "Storage",
+              "Retail",
+              "Right to Build",
+              "Parking space",
+              "Other"
+            ]
+          },
+          "property_usage": {
+            "type": "string"
+          },
+          "listing_type": {
+            "type": "string",
+            "enum": [
+              "rent",
+              "sale",
+              "sold"
+            ]
+          },
+          "listing_status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          },
+          "price": {
+            "type": "number"
+          },
+          "build_area": {
+            "type": "number",
+            "description": "Built area in m²."
+          },
+          "land_area": {
+            "type": "number",
+            "description": "Land area in m²."
+          },
+          "basement_area": {
+            "type": "number"
+          },
+          "covered_veranda_area": {
+            "type": "number"
+          },
+          "uncovered_veranda_area": {
+            "type": "number"
+          },
+          "construction_year": {
+            "type": "integer"
+          },
+          "renovated": {
+            "type": "boolean"
+          },
+          "renovation_year": {
+            "type": "integer"
+          },
+          "building_floor_count": {
+            "type": "integer"
+          },
+          "floor_number": {
+            "type": "integer"
+          },
+          "number_of_bedrooms": {
+            "type": "integer"
+          },
+          "number_of_bathrooms": {
+            "type": "integer"
+          },
+          "parking_space": {
+            "type": "integer"
+          },
+          "storage_space": {
+            "type": "integer"
+          },
+          "garden": {
+            "type": "boolean"
+          },
+          "swimming_pool": {
+            "type": "boolean"
+          },
+          "road_access": {
+            "type": "boolean"
+          },
+          "heating_type": {
+            "type": "string"
+          },
+          "cooling_type": {
+            "type": "string"
+          },
+          "energy_class": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          },
+          "right_of_ownership": {
+            "type": "string"
+          },
+          "coverage_ratio": {
+            "type": "number"
+          },
+          "building_coefficient": {
+            "type": "number"
+          },
+          "registration_number": {
+            "type": "string"
+          },
+          "registration_block": {
+            "type": "string"
+          },
+          "parcel_id": {
+            "type": "string",
+            "description": "Cyprus parcel ID."
+          },
+          "images": {
+            "type": "array",
+            "maxItems": 25,
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Public http(s) URLs of JPEG/PNG images. Each request replaces the whole list."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "binary"
+            },
+            "description": "Up to 10 files (PDF, DOCX, JPG, PNG, ZIP), 25 MB each."
+          }
+        }
+      },
+      "AssetUpdateInput": {
+        "type": "object",
+        "properties": {
+          "portfolio": {
+            "type": "string",
+            "description": "Portfolio the property belongs to."
+          },
+          "reference_id": {
+            "type": "string",
+            "description": "Your own reference ID for the property. Returned as `ref_asset_id` too."
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "property_management",
+              "valuation"
+            ],
+            "default": "property_management"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string",
+            "description": "Internal notes. Must be valid HTML, e.g. `<p>text</p>`."
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "greece",
+              "cyprus"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "description": "Full address. Location fields are geocoded from it."
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "district": {
+            "type": "string"
+          },
+          "zone_name": {
+            "type": "string"
+          },
+          "property_type": {
+            "type": "string",
+            "enum": [
+              "Apartment",
+              "House",
+              "Field",
+              "Plot",
+              "Warehouse",
+              "Shop",
+              "Office",
+              "Storage",
+              "Retail",
+              "Right to Build",
+              "Parking space",
+              "Other"
+            ]
+          },
+          "property_usage": {
+            "type": "string"
+          },
+          "listing_type": {
+            "type": "string",
+            "enum": [
+              "rent",
+              "sale",
+              "sold"
+            ]
+          },
+          "listing_status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          },
+          "price": {
+            "type": "number"
+          },
+          "build_area": {
+            "type": "number",
+            "description": "Built area in m²."
+          },
+          "land_area": {
+            "type": "number",
+            "description": "Land area in m²."
+          },
+          "basement_area": {
+            "type": "number"
+          },
+          "covered_veranda_area": {
+            "type": "number"
+          },
+          "uncovered_veranda_area": {
+            "type": "number"
+          },
+          "construction_year": {
+            "type": "integer"
+          },
+          "renovated": {
+            "type": "boolean"
+          },
+          "renovation_year": {
+            "type": "integer"
+          },
+          "building_floor_count": {
+            "type": "integer"
+          },
+          "floor_number": {
+            "type": "integer"
+          },
+          "number_of_bedrooms": {
+            "type": "integer"
+          },
+          "number_of_bathrooms": {
+            "type": "integer"
+          },
+          "parking_space": {
+            "type": "integer"
+          },
+          "storage_space": {
+            "type": "integer"
+          },
+          "garden": {
+            "type": "boolean"
+          },
+          "swimming_pool": {
+            "type": "boolean"
+          },
+          "road_access": {
+            "type": "boolean"
+          },
+          "heating_type": {
+            "type": "string"
+          },
+          "cooling_type": {
+            "type": "string"
+          },
+          "energy_class": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          },
+          "right_of_ownership": {
+            "type": "string"
+          },
+          "coverage_ratio": {
+            "type": "number"
+          },
+          "building_coefficient": {
+            "type": "number"
+          },
+          "registration_number": {
+            "type": "string"
+          },
+          "registration_block": {
+            "type": "string"
+          },
+          "parcel_id": {
+            "type": "string",
+            "description": "Cyprus parcel ID."
+          },
+          "images": {
+            "type": "array",
+            "maxItems": 25,
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Public http(s) URLs of JPEG/PNG images. Each request replaces the whole list."
+          },
+          "registration_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Registration codes (e.g. KAEK). Replaces the existing list."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "binary"
+            },
+            "description": "Files to add. Multipart requests only."
+          }
+        }
+      },
+      "AdministrativeDivisionRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name_en": {
+            "type": "string"
+          }
+        }
+      },
+      "AssetFile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "asset": {
+            "type": "integer"
+          },
+          "file": {
+            "type": "string",
+            "description": "Stored file path."
+          },
+          "file_type": {
+            "type": "string"
+          },
+          "uploaded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modified_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Asset": {
+        "type": "object",
+        "description": "A property in your portfolio. Includes every stored field; the most useful ones are listed.",
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "ref_asset_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Same value as `reference_id`."
+          },
+          "portfolio": {
+            "type": "string",
+            "description": "Portfolio the property belongs to."
+          },
+          "reference_id": {
+            "type": "string",
+            "description": "Your own reference ID for the property. Returned as `ref_asset_id` too."
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "property_management",
+              "valuation"
+            ],
+            "default": "property_management"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string",
+            "description": "Internal notes. Must be valid HTML, e.g. `<p>text</p>`."
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "greece",
+              "cyprus"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "description": "Full address. Location fields are geocoded from it."
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "district": {
+            "type": "string"
+          },
+          "zone_name": {
+            "type": "string"
+          },
+          "property_type": {
+            "type": "string",
+            "enum": [
+              "Apartment",
+              "House",
+              "Field",
+              "Plot",
+              "Warehouse",
+              "Shop",
+              "Office",
+              "Storage",
+              "Retail",
+              "Right to Build",
+              "Parking space",
+              "Other"
+            ]
+          },
+          "property_usage": {
+            "type": "string"
+          },
+          "listing_type": {
+            "type": "string",
+            "enum": [
+              "rent",
+              "sale",
+              "sold"
+            ]
+          },
+          "listing_status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          },
+          "price": {
+            "type": "number"
+          },
+          "build_area": {
+            "type": "number",
+            "description": "Built area in m²."
+          },
+          "land_area": {
+            "type": "number",
+            "description": "Land area in m²."
+          },
+          "basement_area": {
+            "type": "number"
+          },
+          "covered_veranda_area": {
+            "type": "number"
+          },
+          "uncovered_veranda_area": {
+            "type": "number"
+          },
+          "construction_year": {
+            "type": "integer"
+          },
+          "renovated": {
+            "type": "boolean"
+          },
+          "renovation_year": {
+            "type": "integer"
+          },
+          "building_floor_count": {
+            "type": "integer"
+          },
+          "floor_number": {
+            "type": "integer"
+          },
+          "number_of_bedrooms": {
+            "type": "integer"
+          },
+          "number_of_bathrooms": {
+            "type": "integer"
+          },
+          "parking_space": {
+            "type": "integer"
+          },
+          "storage_space": {
+            "type": "integer"
+          },
+          "garden": {
+            "type": "boolean"
+          },
+          "swimming_pool": {
+            "type": "boolean"
+          },
+          "road_access": {
+            "type": "boolean"
+          },
+          "heating_type": {
+            "type": "string"
+          },
+          "cooling_type": {
+            "type": "string"
+          },
+          "energy_class": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          },
+          "right_of_ownership": {
+            "type": "string"
+          },
+          "coverage_ratio": {
+            "type": "number"
+          },
+          "building_coefficient": {
+            "type": "number"
+          },
+          "registration_number": {
+            "type": "string"
+          },
+          "registration_block": {
+            "type": "string"
+          },
+          "parcel_id": {
+            "type": "string",
+            "description": "Cyprus parcel ID."
+          },
+          "images": {
+            "type": "array",
+            "maxItems": 25,
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Public http(s) URLs of JPEG/PNG images. Each request replaces the whole list."
+          },
+          "municipality": {
+            "$ref": "#/components/schemas/AdministrativeDivisionRef"
+          },
+          "municipal_unit": {
+            "$ref": "#/components/schemas/AdministrativeDivisionRef"
+          },
+          "region": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "regional_unit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "neighborhood": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price_per_sqm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "registration_codes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "sub_assets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetFile"
+            }
+          },
+          "marketability_report_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "ID of the asset's latest marketability report."
+          },
+          "marketability_report_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "created",
+              "draft",
+              "completed",
+              "discarded",
+              null
+            ]
+          },
+          "adjusted_price_sqm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Adjusted price per m² from the latest marketability report."
+          },
+          "created_by": {
+            "type": "string",
+            "readOnly": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modified_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PaginatedAssetsResponse": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "previous": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Asset"
+            }
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Human-readable error message."
+          }
+        }
+      },
+      "DetailMessage": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "LocalisedText": {
+        "type": "object",
+        "properties": {
+          "en": {
+            "type": "string"
+          },
+          "el": {
+            "type": "string"
+          }
+        }
+      },
+      "ReportAdminDivision": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "name_gr": {
+            "type": "string"
+          }
+        }
+      },
+      "MarketabilityReportCreateInput": {
+        "type": "object",
+        "description": "Send exactly one of `asset_id`, `reference_id` or `asset_data`.",
+        "properties": {
+          "asset_id": {
+            "type": "integer",
+            "description": "ID of an existing asset."
+          },
+          "reference_id": {
+            "type": "string",
+            "description": "Your reference ID of an existing asset."
+          },
+          "asset_data": {
+            "type": "object",
+            "description": "Property details. Creates the asset, or updates the one with the same `reference_id`.",
+            "required": [
+              "address",
+              "property_type",
+              "latitude",
+              "longitude"
+            ],
+            "properties": {
+              "address": {
+                "type": "string"
+              },
+              "property_type": {
+                "type": "string",
+                "enum": [
+                  "Apartment",
+                  "House",
+                  "Field",
+                  "Plot",
+                  "Warehouse",
+                  "Shop",
+                  "Office",
+                  "Storage",
+                  "Retail",
+                  "Right to Build",
+                  "Parking space",
+                  "Other"
+                ]
+              },
+              "latitude": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "longitude": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "reference_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "listing_type": {
+                "type": "string",
+                "enum": [
+                  "rent",
+                  "sale",
+                  "sold"
+                ]
+              },
+              "build_area": {
+                "type": "number"
+              },
+              "land_area": {
+                "type": "number"
+              },
+              "basement_area": {
+                "type": "number"
+              },
+              "covered_veranda_area": {
+                "type": "number"
+              },
+              "uncovered_veranda_area": {
+                "type": "number"
+              },
+              "construction_year": {
+                "type": "integer"
+              },
+              "renovated": {
+                "type": "boolean"
+              },
+              "renovation_year": {
+                "type": "integer"
+              },
+              "building_floor_count": {
+                "type": "integer"
+              },
+              "floor_number": {
+                "type": "integer"
+              },
+              "number_of_bedrooms": {
+                "type": "integer"
+              },
+              "number_of_bathrooms": {
+                "type": "integer"
+              },
+              "parking_space": {
+                "type": "integer"
+              },
+              "storage_space": {
+                "type": "integer"
+              },
+              "swimming_pool": {
+                "type": "boolean"
+              },
+              "road_access": {
+                "type": "boolean"
+              },
+              "condition": {
+                "type": "string"
+              },
+              "energy_class": {
+                "type": "string"
+              },
+              "view": {
+                "type": "string"
+              },
+              "heating_type": {
+                "type": "string"
+              },
+              "property_usage": {
+                "type": "string"
+              },
+              "right_of_ownership": {
+                "type": "string"
+              },
+              "registration_number": {
+                "type": "string"
+              },
+              "registration_block": {
+                "type": "string"
+              },
+              "registration_codes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 20,
+            "description": "Search radius for comparables, in km. Can't be combined with `polygon`."
+          },
+          "polygon": {
+            "type": "array",
+            "minItems": 4,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              }
+            },
+            "description": "Closed polygon of `[lon, lat]` pairs to search for comparables in. Can't be combined with `radius`."
+          },
+          "force_recreate": {
+            "type": "boolean",
+            "default": false,
+            "description": "Create a new report even if the asset already has one."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Notes for the report. Must be valid HTML."
+          }
+        }
+      },
+      "MarketabilityReport": {
+        "type": "object",
+        "description": "A marketability report. Includes every stored field; the most useful ones are listed.",
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "asset": {
+            "type": "integer",
+            "description": "Asset ID. The get endpoint returns the full asset object instead."
+          },
+          "ref_asset_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "draft",
+              "completed",
+              "discarded"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "property_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "region": {
+            "$ref": "#/components/schemas/ReportAdminDivision"
+          },
+          "regional_unit": {
+            "$ref": "#/components/schemas/ReportAdminDivision"
+          },
+          "municipality": {
+            "$ref": "#/components/schemas/ReportAdminDivision"
+          },
+          "municipal_unit": {
+            "$ref": "#/components/schemas/ReportAdminDivision"
+          },
+          "neighborhood": {
+            "$ref": "#/components/schemas/ReportAdminDivision"
+          },
+          "property_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "property_build_area": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Decimal as string."
+          },
+          "property_land_area": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Decimal as string."
+          },
+          "property_construction_year": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "property_description": {
+            "$ref": "#/components/schemas/LocalisedText"
+          },
+          "neighborhood_description": {
+            "$ref": "#/components/schemas/LocalisedText"
+          },
+          "nearest_pois_description": {
+            "$ref": "#/components/schemas/LocalisedText"
+          },
+          "pricing_hotness_score": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pricing_liquidity_score": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Decimal as string."
+          },
+          "zoning_land_use": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zoning_building_coefficient": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zoning_coverage_ratio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zoning_max_height": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "zoning_max_no_of_floors": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "points_of_interest": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "$ref": "#/components/schemas/LocalisedText"
+                },
+                "distance": {
+                  "type": "string"
+                },
+                "latitude": {
+                  "type": "number"
+                },
+                "longitude": {
+                  "type": "number"
+                },
+                "place_type": {
+                  "type": "string"
+                },
+                "selected": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "similarity_report": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "Valuation from comparable properties.",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "status": {
+                "type": "string"
+              },
+              "adjusted_price": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "adjusted_price_sqm": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "price_range": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "price_sqm_range": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "adjusted_rental_price": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rental_adjusted_price_sqm": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rental_price_range": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "adjusted_rental_yield": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rental_yield_range": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "sale_confidence_score": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "rent_confidence_score": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "average_similarity": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "statistics": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "adjacent_municipalities_pricing": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "municipality": {
+                      "type": "string"
+                    },
+                    "avg_price_sqm": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "comparables": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "description": "Always empty here. Comparables are included in exports."
+              }
+            }
+          },
+          "report_section_status": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modified_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MarketabilityReportDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/MarketabilityReport"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "asset": {
+                "$ref": "#/components/schemas/Asset"
+              }
+            }
+          }
+        ]
+      },
+      "PaginatedMarketabilityReportsResponse": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "previous": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarketabilityReport"
+            }
+          }
+        }
+      },
+      "MarketabilityReportUpdateInput": {
+        "type": "object",
+        "description": "Only these fields can be updated. Any other field returns a `400`.",
+        "properties": {
+          "property_description": {
+            "$ref": "#/components/schemas/LocalisedText"
+          },
+          "neighborhood_description": {
+            "$ref": "#/components/schemas/LocalisedText"
+          },
+          "nearest_pois_description": {
+            "$ref": "#/components/schemas/LocalisedText"
+          },
+          "report_section_status": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "Section name → whether the section is marked as done."
+          },
+          "pricing_hotness_score": {
+            "type": "integer"
+          },
+          "pricing_liquidity_score": {
+            "type": "number"
+          },
+          "point_of_interest_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Points of interest to mark as selected. Must be sent on its own."
+          },
+          "translate": {
+            "type": "object",
+            "required": [
+              "fields",
+              "languages"
+            ],
+            "description": "Machine-translate text fields into other languages.",
+            "properties": {
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "property_description",
+                    "nearest_pois_description"
+                  ]
+                }
+              },
+              "languages": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "en",
+                    "el"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "MarketabilityReportExportInput": {
+        "type": "object",
+        "required": [
+          "file_type"
+        ],
+        "properties": {
+          "file_type": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "docx",
+              "html"
+            ]
+          },
+          "template_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL of a custom DOCX template. Omit to use the default template."
+          },
+          "export_options": {
+            "type": "object",
+            "properties": {
+              "language": {
+                "type": "string",
+                "description": "Report language, e.g. `en` or `el`."
+              },
+              "asset_file_ids": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "description": "IDs of asset files to include in the export."
+              }
+            }
+          }
+        }
+      },
+      "ExportError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -2644,6 +5593,12 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT"
+      },
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Api-Token",
+        "description": "API token issued by Ask Wire. Accepted only by endpoints that list it."
       }
     }
   }

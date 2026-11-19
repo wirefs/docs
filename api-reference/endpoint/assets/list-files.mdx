@@ -1,0 +1,44 @@
+---
+title: "List asset files"
+description: "List the documents attached to an asset."
+openapi: "GET /api/assets/{asset_id}/files/"
+---
+
+## Overview
+
+Returns the files attached to an asset. Results are paginated in the same way as [List assets](/api-reference/endpoint/assets/list).
+
+Requires `Authorization: Bearer <token>`. See [Authentication](/api-reference/endpoint/authentication).
+
+---
+
+## Path parameters
+
+| Parameter  | Type    | Required | Description |
+| ---------- | ------- | -------- | ----------- |
+| `asset_id` | integer | Yes      | Asset ID.   |
+
+---
+
+## Response
+
+```json
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 55,
+      "asset": 1234,
+      "file": "assets/1234/floorplan.pdf",
+      "file_type": "application/pdf",
+      "uploaded_at": "2026-11-02T10:15:00Z",
+      "created_at": "2026-11-02T10:15:00Z",
+      "modified_at": "2026-11-02T10:15:00Z"
+    }
+  ]
+}
+```
+
+Use a file's `id` with [Delete an asset file](/api-reference/endpoint/assets/delete-file), or to include it in a [report export](/api-reference/endpoint/marketability-report/export).
