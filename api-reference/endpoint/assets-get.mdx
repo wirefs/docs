@@ -1,0 +1,51 @@
+---
+title: "Get one of your properties"
+description: "Fetch a single property your organisation manages, by its Ask Wire ID."
+openapi: "GET /api/assets/{id}/"
+---
+
+## Overview
+
+Returns one of your organisation's *assets* (a property you manage or have had valued) by its Ask Wire `id`, with every attribute Ask Wire holds for it: physical details, location and place hierarchy, cadastral identifiers, client and portfolio, listing state, and the status of its valuation (marketability report).
+
+Use it to refresh one asset after [Create a property](/api-reference/endpoint/create) or [Update a property](/api-reference/endpoint/update), or to check whether its valuation is ready (`marketability_report_id` and `marketability_report_status`) before calling [Export a marketability report](/api-reference/endpoint/marketability-export). To browse or filter many assets, use [List your properties](/api-reference/endpoint/assets-list).
+
+An `id` that doesn't exist, or that was deleted, returns `404 {"detail": "No Asset matches the given query."}`.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Ask Wire ID of the asset, from `id` in [List your properties](/api-reference/endpoint/assets-list) or the create response. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/assets/2036065/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Returns the asset object: the same shape as one item from [List your properties](/api-reference/endpoint/assets-list) and the response of [Update a property](/api-reference/endpoint/update#response-fields), where every field is described.
+
+| Status | Meaning |
+| ------ | ------- |
+| `200`  | The asset. |
+| `403`  | Missing or invalid `Api-Token`. |
+| `404`  | No asset with this `id`. |

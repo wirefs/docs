@@ -10,6 +10,18 @@ Regional units sit at level 4 in the Ask Wire geographic hierarchy: region (3) â
 
 Use this endpoint to discover regional unit IDs for filtering the [List properties](/api-reference/endpoint/get) endpoint via the `regional_unit` parameter.
 
+Every place in Ask Wire's Greek (and Cypriot) geography is an *administrative division* with a `level`: 3 region, 4 regional unit, 5 municipality, 6 municipal unit, 8 neighbourhood. Each division points to the one above it through `parent_id` (Ask Wire ID) and `parent_code` (official code), so you can walk the hierarchy in either direction. For example, the regional unit of Central Athens (`id` 87, `code` 45) has `parent_id` 13, the region of Attica, and is itself the parent of the municipality of Athens (`id` 112).
+
+Use the `id` values from this endpoint as filters on [List properties](/api-reference/endpoint/get) and as `admin_division_5_id` / `admin_division_6_id` on [Greece sales activity](/api-reference/endpoint/greece-sales-activity). To find every division containing a coordinate in one call, use [Locate a coordinate](/api-reference/endpoint/locate). The data includes Cypriot entries too; filter with `country=greece` or `country=cyprus`.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
 ---
 
 ## Query parameters
@@ -66,3 +78,11 @@ Use this endpoint to discover regional unit IDs for filtering the [List properti
 | `country`     | string   | Country this unit belongs to (e.g. `greece`, `cyprus`).   |
 | `created_at`  | datetime | When this record was created.                             |
 | `modified_at` | datetime | When this record was last modified.                       |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/regional-units/?country=greece&page_size=100"   -H "Api-Token: YOUR_API_TOKEN"
+```

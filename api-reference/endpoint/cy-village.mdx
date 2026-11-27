@@ -1,0 +1,117 @@
+---
+title: "Get a Cyprus village or municipality"
+description: "One Cypriot community or municipality with its boundary, centre point and census profile."
+openapi: "GET /core/villages/{id}/"
+---
+
+## Overview
+
+Returns one Cypriot village or municipality (see [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages) for what a *village* is), with what you need to show it on a map and describe it:
+
+- **Boundary**: `geometry`, the community's outline as a GeoJSON polygon or multipolygon in `[longitude, latitude]` order.
+- **Centre**: `center`, a GeoJSON point feature for labelling or zooming to the community.
+- **People**: `current_demographic_profile`, the 2021 census population (total and by age band), land area and density.
+
+Use it to draw a community on a map, to zoom a map to a place a user searched for, or to add population and density context to a property or a market report. The `id` comes from the list endpoint (`vlg-…`). An unknown ID returns `404 {"detail": "No Village matches the given query."}`.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Path parameters
+
+| Parameter | Type   | Description |
+| --------- | ------ | ----------- |
+| `id`      | string | Village ID, for example `vlg-8jWujfQNA` (Aglantzia). |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/villages/vlg-8jWujfQNA/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+{
+  "id": "vlg-8jWujfQNA",
+  "center": {
+    "id": "feat-FEWopsCYK",
+    "geometry": {
+      "type": "Point",
+      "coordinates": "…"
+    },
+    "external_id": "cntr-vlg-8jWujfQNA",
+    "type": "Feature",
+    "feature_type": "village_center",
+    "properties": {
+      "id": "vlg-8jWujfQNA",
+      "code": "13",
+      "name_en": "Dimos Aglantzias",
+      "name_gr": "Δημος Αγλαντζιας",
+      "district_code": "1"
+    },
+    "modified_at": "2023-08-02T09:08:36.385114Z",
+    "created_at": "2023-08-02T09:08:04.243386Z"
+  },
+  "current_demographic_profile": {
+    "population": 21544,
+    "population_0_to_24": 5069,
+    "population_25_to_64": 11865,
+    "population_65_plus": 4610,
+    "area_sqkm": 31.18,
+    "density_per_sqkm": 690.96,
+    "year": 2021
+  },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": "…"
+  },
+  "code": "13",
+  "district_code": "1",
+  "name_en": "Lefkosia, Aglantzia",
+  "name_gr": "Λευκωσια, Αγλαντζια",
+  "urban_degree": 1,
+  "is_occupied": false,
+  "modified_at": "2024-09-02T07:50:43.913755Z",
+  "created_at": "2021-03-08T10:10:40.542718Z"
+}
+```
+
+| Field           | Type    | Description |
+| --------------- | ------- | ----------- |
+| `id`            | string  | Village ID. |
+| `code`, `district_code` | string | Village and district codes. |
+| `name_en`, `name_gr` | string | Names. |
+| `urban_degree`  | integer | `1` (urban) to `3` (rural). |
+| `is_occupied`   | boolean | In the area not under government control. |
+| `geometry`      | object  | GeoJSON boundary. |
+| `center`        | object  | GeoJSON point feature at the community's centre. Its `properties` repeat the village's `id`, `code`, names and `district_code`. |
+| `current_demographic_profile` | object \| null | See below. |
+| `created_at`, `modified_at` | datetime | Record timestamps. |
+
+### Demographic profile
+
+`current_demographic_profile` holds the latest census figures for the area, or `null` when there are none.
+
+| Field                 | Type    | Description |
+| --------------------- | ------- | ----------- |
+| `population`          | integer | Total population. |
+| `population_0_to_24`, `population_25_to_64`, `population_65_plus` | integer | Population by age band. |
+| `area_sqkm`           | number  | Land area in km². |
+| `density_per_sqkm`    | number  | People per km². |
+| `year`                | integer | Census year (2021). |

@@ -1,0 +1,64 @@
+---
+title: "List cadastral plans"
+description: "The cadastral plans inside one or more map sheets of a Cypriot village."
+openapi: "GET /core/map/plans/"
+---
+
+## Overview
+
+Every plot of land in Cyprus has two official identities in the Department of Lands and Surveys:
+
+- **On the cadastral map**: a *sheet* (a large map tile), a *plan* (a more detailed map inside the sheet), sometimes a *parcel block*, and the *parcel number*. This is what appears on survey plans and the online cadastral map.
+- **In the Land Registry**: a *registration block* and *registration number* within the district and village. This is what appears on title deeds.
+
+Ask Wire resolves either identity to the parcel's ID and boundary. The listing endpoints below exist to fill search forms step by step, so a user only ever picks from values that exist.
+
+This is the second step of the map-based search: [sheets](/api-reference/endpoint/cy-sheets) → **plans** → [parcel blocks](/api-reference/endpoint/cy-parcel-blocks) → [find the parcel](/api-reference/endpoint/cy-find-by-parcel). Given a village and the sheets chosen in step one, it returns the plan identifiers inside them. Plan identifiers are strings such as `63E2`, `01W1` or `1013V01`. Pass them back exactly as returned.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `district_code` | string | Yes | District code, from [List Cyprus districts](/api-reference/endpoint/cy-districts). |
+| `village_code`  | string | Yes | Village code, from [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages). |
+| `quarter_code`  | string | No  | Quarter code, from [List Cyprus quarters](/api-reference/endpoint/cy-quarters), for municipalities divided into quarters. |
+| `sheets`        | string | Yes | One or more sheet numbers, comma-separated. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/map/plans/?district_code=1&village_code=13&sheets=21,31" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+{
+  "plans": [
+    "63E2",
+    "01E1"
+  ]
+}
+```
+
+| Field   | Type  | Description |
+| ------- | ----- | ----------- |
+| `plans` | array | Plan identifiers (strings) in the given sheets, unordered. |

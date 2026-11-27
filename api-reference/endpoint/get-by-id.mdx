@@ -6,7 +6,17 @@ openapi: "GET /api/properties/{id}/"
 
 ## Overview
 
-Returns a single property record by its Ask Wire `id`. Use the [List properties](/api-reference/endpoint/get) endpoint to discover IDs, or the [Retrieve by reference ID](/api-reference/endpoint/get-by-reference-id) endpoint if you only have the source platform's identifier.
+Returns one public market property (a portal listing or a foreclosure) by its Ask Wire `id`, with every attribute Ask Wire holds for it: price, size, layout, building details, location in the place hierarchy, the seller that published it, and its data-quality flags. The record shape is the same as one item from [List properties](/api-reference/endpoint/get).
+
+Use it to refresh a property you already know about, or to fetch the full record behind an ID returned elsewhere. If you only have the portal's own identifier, use [Retrieve a property by reference ID](/api-reference/endpoint/get-by-reference-id). An unknown `id` returns `404 {"detail": "No Property matches the given query."}`.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
 
 ---
 
@@ -144,3 +154,11 @@ Returned for `municipality` and `municipal_unit` fields.
 | `country`     | string   | Country this unit belongs to.        |
 | `created_at`  | datetime | When this record was created.        |
 | `modified_at` | datetime | When this record was last modified.  |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/properties/1323417/"   -H "Api-Token: YOUR_API_TOKEN"
+```

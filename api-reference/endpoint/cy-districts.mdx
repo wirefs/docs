@@ -1,0 +1,75 @@
+---
+title: "List Cyprus districts"
+description: "The six districts of Cyprus, with the codes used by every other Cyprus endpoint."
+openapi: "GET /core/districts/"
+---
+
+## Overview
+
+Cyprus geography follows the Department of Lands and Surveys: the island is split into six **districts**, each district into **villages** (rural communities, and the municipalities of the towns), and the larger municipalities into **quarters** (urban neighbourhoods). These are the same units the Land Registry uses to identify every plot of land, so they also drive the cadastral lookups.
+
+This endpoint returns the six districts: Lefkosia (Nicosia, code `1`), Keryneia (Kyrenia, `2`), Ammochostos (Famagusta, `3`), Larnaka (`4`), Lemesos (Limassol, `5`) and Pafos (`6`). The `code` is what the rest of the Cyprus endpoints take as `district_code`. Start here, then list a district's villages with [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages).
+
+Keryneia, and most of Ammochostos, lie in the area not under the control of the Republic of Cyprus. Ask Wire holds little or no property data for them.
+
+The response is a plain JSON array with no pagination.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+All optional, all exact matches.
+
+| Parameter | Type   | Description |
+| --------- | ------ | ----------- |
+| `code`    | string | District code (`1`–`6`). |
+| `id`      | string | District ID, for example `dst-jJ2XJxNwv`. |
+| `name_en`, `name_gr` | string | District name. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/districts/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+[
+  {
+    "id": "dst-GY9t5mFJL",
+    "code": "6",
+    "name_en": "Pafos",
+    "name_gr": "Παφος"
+  },
+  {
+    "id": "dst-8BVC4UAeW",
+    "code": "5",
+    "name_en": "Lemesos",
+    "name_gr": "Λεμεσος"
+  }
+]
+```
+
+| Field     | Type   | Description |
+| --------- | ------ | ----------- |
+| `id`      | string | Ask Wire district ID (`dst-…`). |
+| `code`    | string | Official district code. Pass it as `district_code` elsewhere. |
+| `name_en` | string | Name in English (transliterated, for example `Lefkosia`). |
+| `name_gr` | string | Name in Greek. |

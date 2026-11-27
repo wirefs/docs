@@ -6,9 +6,26 @@ openapi: "GET /api/properties/"
 
 ## Overview
 
-The properties endpoint returns all public, live property records from the Ask Wire database. Results include both listings and foreclosures by default. Use `polymorphic_type` to restrict to one type.
+Returns the public property market that Ask Wire tracks in Greece: more than 400,000 records (418,935 on 27 November 2026). This is market data, not your own portfolio. For the properties your organisation manages, use [List your properties](/api-reference/endpoint/assets-list).
+
+Each record is one of two kinds, given by `polymorphic_type`:
+
+- **`listing`**: a sale or rental advert collected from a property portal (for example `spitogatos` or `xe`). `listing_type` says whether it is for `sale` or `rent`, or `sold` once it has been withdrawn as sold. `first_seen_at` and `last_seen_at` record when Ask Wire first and last saw the advert live, and `delisted_at` when it disappeared.
+- **`foreclosure`**: a property put up for auction by a bank or loan servicer, with its auction details.
+
+Each record links to the `seller` that published it (an agency, bank, servicer or private seller; see [List sellers](/api-reference/endpoint/sellers)) and to the place hierarchy (region, regional unit, municipality, municipal unit, neighbourhood). You can filter on each level of that hierarchy with IDs from [List regions](/api-reference/endpoint/regions), [List regional units](/api-reference/endpoint/regional-units), [List municipalities](/api-reference/endpoint/municipalities) and [List municipal units](/api-reference/endpoint/municipal-units). Ask Wire also de-duplicates adverts for the same home: one record is the *master* (`is_master_property`) and the others point to it through `master_property_id`. Records are flagged as `comparable` (usable as valuation evidence) or `outlier` (price out of line with the area).
+
+Typical uses: find comparable properties near a point (`lat`, `lng`, `radius_km`), measure supply in an area (`count` with geographic filters), or follow a seller's stock (`seller`).
 
 All responses are paginated. The default page size is `100`, with a maximum of `300`.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
 
 ---
 
@@ -213,19 +230,19 @@ All date filters accept ISO 8601 datetime strings (e.g. `2025-01-01`).
 
 ```bash
 curl -X GET "https://pandora.ask-wire.com/api/properties/?polymorphic_type=listing&listing_type=sale&property_type=apartment&municipality=1" \
-  -H "Authorization: Bearer YOUR_TOKEN"
+  -H "Api-Token: YOUR_API_TOKEN"
 ```
 
 **Radius search around a coordinate:**
 
 ```bash
 curl -X GET "https://pandora.ask-wire.com/api/properties/?lat=37.9838&lng=23.7275&radius_km=5" \
-  -H "Authorization: Bearer YOUR_TOKEN"
+  -H "Api-Token: YOUR_API_TOKEN"
 ```
 
 **Only comparable, non-outlier properties with 3 bedrooms:**
 
 ```bash
 curl -X GET "https://pandora.ask-wire.com/api/properties/?comparable=true&outlier=false&number_of_bedrooms=3" \
-  -H "Authorization: Bearer YOUR_TOKEN"
+  -H "Api-Token: YOUR_API_TOKEN"
 ```

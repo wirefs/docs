@@ -1,0 +1,126 @@
+---
+title: "Greece sales activity"
+description: "Sales statistics for Greece or one Greek area: counts, volume, median price, quartiles, trends and price bands."
+openapi: "GET /api/sales-activity/"
+---
+
+## Overview
+
+Summarises the Greek property sales market for an area and period. The figures come from recorded property transactions, meaning completed sales, not asking prices. They answer "how active is this market, and what do things sell for?":
+
+- **Activity**: how many sales there were (`number_of_sales`) and their total value (`sales_volume`), overall and per year.
+- **Price level**: the median sale price and the interquartile range (`q1`–`q3`, the middle half of sales).
+- **Trend**: the median and quartiles year by year in `market_activity`.
+- **Mix**: how many sales fell into each price band, and the most recent individual sales (`latest_sales`) with type, month, price and main area.
+
+With no filters you get the whole country (192,922 sales on 27 November 2026). Narrow it with `admin_division_5_id` (a municipality `id` from [List municipalities](/api-reference/endpoint/municipalities)) or `admin_division_6_id` (a municipal unit `id` from [List municipal units](/api-reference/endpoint/municipal-units)). Use `property_category` to look at one segment, and `timeframe` for the last *n* months. [Locate a coordinate](/api-reference/endpoint/locate) gives you the IDs for any point.
+
+For Cyprus, use [Cyprus sales activity](/api-reference/endpoint/cy-sales-activity).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+| Parameter             | Type    | Values | Description |
+| --------------------- | ------- | ------ | ----------- |
+| `admin_division_5_id` | integer |        | Only sales in this municipality (level 5 `id`). |
+| `admin_division_6_id` | integer |        | Only sales in this municipal unit (level 6 `id`). |
+| `property_category`   | string  | `residential`, `commercial`, `industrial`, `land`, `leisure`, `other` | Only this market segment. |
+| `timeframe`           | integer |        | Only sales in the last this-many months. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/sales-activity/?admin_division_5_id=112" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+{
+  "sales_volume": 2861930204.7,
+  "number_of_sales": 27737,
+  "median_price": 53520.41,
+  "q1": 20000.0,
+  "q3": 110000.0,
+  "typical_range": {
+    "q1": 20000.0,
+    "q3": 110000.0
+  },
+  "sales_per_year": [
+    {
+      "year": 2021,
+      "sales_volume": 312
+    },
+    {
+      "year": 2022,
+      "sales_volume": 5838
+    }
+  ],
+  "latest_sales": [
+    {
+      "property_type": "apartment",
+      "contracted_at": "Oct-26",
+      "price": 335000.0,
+      "main_area": 90.13
+    },
+    {
+      "property_type": "parking",
+      "contracted_at": "Oct-26",
+      "price": 33000.0,
+      "main_area": 10.12
+    }
+  ],
+  "price_per_bucket": {
+    "0-150k": 23261,
+    "150-300k": 3394,
+    "300-500k": 600,
+    "500k-1M": 311,
+    ">1M": 171
+  },
+  "market_activity": [
+    {
+      "year": 2021,
+      "sales_volume": 20173474.66,
+      "median": 35100.0,
+      "q1": 15000.0,
+      "q3": 65250.0
+    },
+    {
+      "year": 2022,
+      "sales_volume": 477873823.58,
+      "median": 42023.020000000004,
+      "q1": 16500.0,
+      "q3": 90000.0
+    }
+  ]
+}
+```
+
+| Field              | Type    | Description |
+| ------------------ | ------- | ----------- |
+| `number_of_sales`  | integer | Number of recorded sales in the area and period. |
+| `sales_volume`     | number  | Total value of those sales, in euros. |
+| `median_price`     | number  | Median sale price, in euros. |
+| `q1`, `q3`         | number  | 25th and 75th percentile sale prices, in euros: the middle half of the market lies between them. |
+| `typical_range`    | object  | The same `q1` and `q3`, grouped for display as the "typical price range". |
+| `sales_per_year`   | array   | One entry per year: `year` and `sales_volume`. **Here `sales_volume` is the number of sales that year, not their value.** |
+| `market_activity`  | array   | One entry per year: `year`, `sales_volume` (total value in euros), `median`, `q1` and `q3`. Use it to chart price trends. |
+| `price_per_bucket` | object  | Number of sales in each price band: `0-150k`, `150-300k`, `300-500k`, `500k-1M`, `>1M` (euros). |
+| `latest_sales`     | array   | Most recent sales: `property_type`, `contracted_at` (month, as `Mon-YY`), `price` (euros) and `main_area` (m²). |

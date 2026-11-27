@@ -6,9 +6,19 @@ openapi: "GET /api/properties/ref-id/{reference_id}/"
 
 ## Overview
 
-Returns a single property record by its `reference_id` — the identifier assigned by the source platform (e.g. `spitogatos`, `xe`). Use this endpoint when you have a source reference ID but not the Ask Wire `id`.
+Returns one public market property by its `reference_id`: the identifier of the property in the system Ask Wire collected it from. Reference IDs are namespaced by source, as `source:identifier`. For example, `eauction:n0A6nLqmK9` is a foreclosure from the e-auction platform. Use this endpoint to match a property you already hold from a portal or auction site to Ask Wire's record, and through it to its seller, location hierarchy and market context.
+
+The response is the same full record as [Retrieve a property](/api-reference/endpoint/get-by-id). A reference ID Ask Wire doesn't know returns `404 {"detail": "No Property matches the given query."}`.
 
 If you have the Ask Wire ID, use [Retrieve a property](/api-reference/endpoint/get-by-id) instead.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
 
 ---
 
@@ -146,3 +156,11 @@ Returned for `municipality` and `municipal_unit` fields.
 | `country`     | string   | Country this unit belongs to.        |
 | `created_at`  | datetime | When this record was created.        |
 | `modified_at` | datetime | When this record was last modified.  |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/properties/ref-id/eauction:n0A6nLqmK9/"   -H "Api-Token: YOUR_API_TOKEN"
+```

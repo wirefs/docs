@@ -1,0 +1,81 @@
+---
+title: "List Cyprus quarters"
+description: "Urban neighbourhoods inside Cypriot municipalities."
+openapi: "GET /core/quarters/"
+---
+
+## Overview
+
+Cyprus geography follows the Department of Lands and Surveys: the island is split into six **districts**, each district into **villages** (rural communities, and the municipalities of the towns), and the larger municipalities into **quarters** (urban neighbourhoods). These are the same units the Land Registry uses to identify every plot of land, so they also drive the cadastral lookups.
+
+A *quarter* (enoria) is a neighbourhood inside a larger municipality: for example Neapoli or Agia Sofia in Lefkosia. Rural villages have none, so filtering by a village without quarters returns an empty array. A quarter is identified by `district_code`, `village_code` and its own `code`. Pass that `code` as `quarter_code` to [Cyprus sales activity](/api-reference/endpoint/cy-sales-activity) and the cadastral lookups when a municipality is divided into quarters, to narrow them to one neighbourhood.
+
+The response is a plain JSON array with no pagination. For a quarter's outline, use [Get a Cyprus quarter](/api-reference/endpoint/cy-quarter).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+All optional, all exact matches.
+
+| Parameter       | Type   | Description |
+| --------------- | ------ | ----------- |
+| `district_code` | string | Only quarters in this district. |
+| `village_code`  | string | Only quarters in this municipality. |
+| `code`          | string | Quarter code. |
+| `id`            | string | Quarter ID (`qrt-…`). |
+| `name_en`, `name_gr` | string | Exact name. |
+| `is_occupied`   | boolean | In (or outside) the area not under government control. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/quarters/?district_code=1" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+[
+  {
+    "id": "qrt-N2oFCmqS8",
+    "code": "29",
+    "name_en": "Neapoli",
+    "name_gr": "Νεαπολη",
+    "district_code": "1",
+    "village_code": "0"
+  },
+  {
+    "id": "qrt-WVz88LFbF",
+    "code": "28",
+    "name_en": "Karamanzante",
+    "name_gr": "Καραμανζαντε",
+    "district_code": "1",
+    "village_code": "0"
+  }
+]
+```
+
+| Field           | Type   | Description |
+| --------------- | ------ | ----------- |
+| `id`            | string | Ask Wire quarter ID (`qrt-…`). |
+| `code`          | string | Quarter code within its municipality. Pass it as `quarter_code` elsewhere. |
+| `district_code` | string | District code. |
+| `village_code`  | string | Code of the municipality the quarter belongs to. |
+| `name_en`, `name_gr` | string | Names. |

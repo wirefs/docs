@@ -1,0 +1,68 @@
+---
+title: "Export a marketability report"
+description: "Download a property's valuation report as a PDF or Word document."
+openapi: "POST /api/marketability-report/{id}/export/"
+---
+
+## Overview
+
+A *marketability report* is Ask Wire's valuation of one of your assets. It estimates what the property is worth and how saleable it is. It compares the asset with similar properties nearby (recent sales and current adverts), adjusts for differences in size, age, floor and condition, and adds context about the location: places nearby, area statistics and a written description. The asset's `marketability_report_id` (from [List your properties](/api-reference/endpoint/assets-list) or [Get one of your properties](/api-reference/endpoint/assets-get)) identifies its report, and `marketability_report_status` tells you how far it has progressed (for example `draft`).
+
+This endpoint renders that report as a document you can send to a client, bank or investor:
+
+- `file_type: "pdf"` returns a PDF (`application/pdf`).
+- `file_type: "docx"` returns an editable Word document (`application/vnd.openxmlformats-officedocument.wordprocessingml.document`).
+
+The response body is the file itself, not JSON. Save it to disk rather than parsing it. No `Content-Disposition` header is sent, so choose the file name yourself. Rendering takes several seconds, so allow a generous timeout.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+| `Content-Type` | string | Yes | `application/json` |
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | The report's ID: the asset's `marketability_report_id`. |
+
+---
+
+## Body (application/json)
+
+| Field            | Type   | Required | Description |
+| ---------------- | ------ | -------- | ----------- |
+| `file_type`      | string | Yes      | `pdf` or `docx`. Any other value returns `400`. |
+| `template_url`   | string | No       | URL of a custom document template to render the report with, instead of Ask Wire's default layout. |
+| `export_options` | object | No       | Extra rendering options. |
+
+---
+
+## Example request
+
+```bash
+curl -X POST "https://pandora.ask-wire.com/api/marketability-report/10468/export/" \
+  -H "Api-Token: YOUR_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"file_type": "pdf"}' \
+  --output valuation-10468.pdf
+```
+
+---
+
+## Responses
+
+Verified live on 27 November 2026: `pdf` returned a 235 KB PDF and `docx` a 200 KB Word document for the same report.
+
+| Status | Body | Meaning |
+| ------ | ---- | ------- |
+| `200`  | The file | The rendered report. |
+| `400`  | `{"error": "Invalid input data", "details": "…"}` | `file_type` missing or not `pdf` / `docx`. |
+| `403`  | `{"detail": "Invalid authorization header"}` | Missing or invalid `Api-Token`. |
+| `404`  | `{"detail": "No MarketabilityReport matches the given query."}` | No report with this ID. |

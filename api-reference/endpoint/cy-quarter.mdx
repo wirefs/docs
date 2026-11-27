@@ -1,0 +1,72 @@
+---
+title: "Get a Cyprus quarter"
+description: "One Cypriot urban quarter with its boundary and census profile."
+openapi: "GET /core/quarters/{id}/"
+---
+
+## Overview
+
+Returns one quarter (an urban neighbourhood inside a Cypriot municipality; see [List Cyprus quarters](/api-reference/endpoint/cy-quarters)) with its boundary as a GeoJSON polygon and, when available, its census profile. Use it to outline a neighbourhood on a map or to describe the area around a property.
+
+An unknown ID returns `404 {"detail": "No Quarter matches the given query."}`.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Path parameters
+
+| Parameter | Type   | Description |
+| --------- | ------ | ----------- |
+| `id`      | string | Quarter ID, for example `qrt-N2oFCmqS8` (Neapoli, Lefkosia). |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/quarters/qrt-N2oFCmqS8/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+{
+  "id": "qrt-N2oFCmqS8",
+  "current_demographic_profile": null,
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": "…"
+  },
+  "code": "29",
+  "district_code": "1",
+  "village_code": "0",
+  "name_en": "Neapoli",
+  "name_gr": "Νεαπολη",
+  "is_occupied": false,
+  "modified_at": "2021-09-28T08:42:22.257254Z",
+  "created_at": "2021-03-08T10:41:39.754974Z"
+}
+```
+
+| Field           | Type   | Description |
+| --------------- | ------ | ----------- |
+| `id`            | string | Quarter ID. |
+| `code`, `district_code`, `village_code` | string | Quarter, district and municipality codes. |
+| `name_en`, `name_gr` | string | Names. |
+| `is_occupied`   | boolean | In the area not under government control. |
+| `geometry`      | object | GeoJSON boundary. |
+| `current_demographic_profile` | object \| null | Census figures, as in [Get a Cyprus village or municipality](/api-reference/endpoint/cy-village#demographic-profile). |
+| `created_at`, `modified_at` | datetime | Record timestamps. |

@@ -9,15 +9,11 @@
     {
       "url": "https://pandora.ask-wire.com",
       "description": "Main API (Properties)"
-    },
-    {
-      "url": "https://zeus.ask-wire.com",
-      "description": "Auth API"
     }
   ],
   "security": [
     {
-      "bearerAuth": []
+      "ApiKeyAuth": []
     }
   ],
   "paths": {
@@ -831,7 +827,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ]
       }
     },
     "/api/properties/{id}/": {
@@ -862,7 +863,12 @@
           "404": {
             "description": "Not found"
           }
-        }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ]
       }
     },
     "/api/properties/ref-id/{reference_id}/": {
@@ -893,7 +899,12 @@
           "404": {
             "description": "Not found"
           }
-        }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ]
       }
     },
     "/api/municipalities/": {
@@ -1024,7 +1035,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ]
       }
     },
     "/api/regional-units/": {
@@ -1155,610 +1171,12 @@
               }
             }
           }
-        }
-      }
-    },
-    "/api/geocoding/geocode/": {
-      "get": {
-        "summary": "Geocode an address",
-        "description": "Fetches geocoding information (coordinates, address match type) for a given address. Authentication is not enforced at the schema level but a valid Bearer token is recommended for production integrations.",
-        "operationId": "geocodeAddress",
-        "security": [],
-        "parameters": [
-          {
-            "name": "address",
-            "in": "query",
-            "required": true,
-            "description": "Address to geocode. Max 255 characters.",
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            }
-          },
-          {
-            "name": "kaek",
-            "in": "query",
-            "required": false,
-            "description": "Whether to also fetch KAEK (parcel) information.",
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Geocoding result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GeocodingData"
-                },
-                "example": {
-                  "latitude": 37.9838,
-                  "longitude": 23.7275,
-                  "location_type": "ROOFTOP",
-                  "formatted_address": "25 Stasinou Ave, Nicosia"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/geocoding/kaek-search/": {
-      "get": {
-        "summary": "Search a parcel by KAEK code",
-        "description": "Searches for a parcel using its KAEK (cadastral) code. Authentication is not enforced at the schema level but a valid Bearer token is recommended for production integrations.",
-        "operationId": "kaekSearch",
-        "security": [],
-        "parameters": [
-          {
-            "name": "kaek_code",
-            "in": "query",
-            "required": true,
-            "description": "KAEK number to search for.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "KAEK parcel result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KAEKSearchResponse"
-                },
-                "example": {
-                  "kaek": "123456789",
-                  "area": 250.5,
-                  "geometry": "POLYGON((23.7 37.9, ...))"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/census2021/{dataset}": {
-      "get": {
-        "summary": "Query Census 2021",
-        "description": "Retrieves a Census 2021 record for a specific building, identified by geographical code and building block. Authentication is not enforced at the schema level but a valid Bearer token is recommended for production integrations.",
-        "operationId": "getCensus2021",
-        "security": [],
-        "parameters": [
-          {
-            "name": "dataset",
-            "in": "path",
-            "required": true,
-            "description": "Census 2021 dataset to query. Currently only `building_and_characteristics` is supported.",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "building_and_characteristics"
-              ]
-            }
-          },
-          {
-            "name": "geographical_code",
-            "in": "query",
-            "required": true,
-            "description": "Geographical code identifying the area (e.g. quarter/village code).",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "building_block",
-            "in": "query",
-            "required": true,
-            "description": "Building block number within the geographical area.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Every field of the matched record is returned as a flat JSON object. Response shape depends on the requested dataset.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gis/": {
-      "get": {
-        "summary": "Query GIS layer properties",
-        "description": "Queries the Greece parcels worker for a given GIS layer at a latitude/longitude and returns the layer-specific properties. Authentication is not enforced at the schema level but a valid Bearer token is recommended for production integrations.",
-        "operationId": "getGISLayerProperties",
-        "security": [],
-        "parameters": [
-          {
-            "name": "latitude",
-            "in": "query",
-            "required": true,
-            "description": "Latitude of the location.",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "longitude",
-            "in": "query",
-            "required": true,
-            "description": "Longitude of the location.",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "layer",
-            "in": "query",
-            "required": true,
-            "description": "GIS layer type.",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "apaa",
-                "crime",
-                "parcel"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Layer-specific properties for the given location. Shape varies by layer.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid or missing latitude / longitude / layer."
-          },
-          "500": {
-            "description": "Error connecting to the GIS API."
-          }
-        }
-      }
-    },
-    "/api/layer-properties/": {
-      "get": {
-        "summary": "Query layer properties",
-        "description": "Retrieves properties from a broader set of geographic/environmental layers for a given location. Cyprus-focused layers. Authentication is not enforced at the schema level but a valid Bearer token is recommended for production integrations.",
-        "operationId": "getLayerProperties",
-        "security": [],
-        "parameters": [
-          {
-            "name": "latitude",
-            "in": "query",
-            "required": true,
-            "description": "Latitude of the location.",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "longitude",
-            "in": "query",
-            "required": true,
-            "description": "Longitude of the location.",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "layer",
-            "in": "query",
-            "required": true,
-            "description": "Layer type.",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "building_blocks",
-                "country",
-                "floods",
-                "parcels",
-                "seismic_zones",
-                "wildfire"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Layer data for the given location.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/reconstruction-cost/": {
-      "get": {
-        "summary": "Calculate reconstruction cost",
-        "description": "Calculates the as-new reconstruction cost of a property from its postal-code prefix, property type, and build area. If a construction year is supplied, the as-is (depreciated) value is also returned.",
-        "operationId": "getReconstructionCost",
-        "security": [],
-        "parameters": [
-          {
-            "name": "postal_code",
-            "in": "query",
-            "required": true,
-            "description": "Full postal code. Only the first two digits are used for the cost lookup. Numeric, at least two digits.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "property_type",
-            "in": "query",
-            "required": true,
-            "description": "Property type.",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "apartment",
-                "house",
-                "maisonette"
-              ]
-            }
-          },
-          {
-            "name": "build_area",
-            "in": "query",
-            "required": true,
-            "description": "Build area in m². Must be greater than 0.",
-            "schema": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            }
-          },
-          {
-            "name": "construction_year",
-            "in": "query",
-            "required": false,
-            "description": "Construction year. When provided, the response also includes the as-is (depreciated) value. Cannot be in the future.",
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Reconstruction cost result.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReconstructionCostResponse"
-                },
-                "example": {
-                  "reconstruction_cost": {
-                    "as_new": 145000,
-                    "as_is": 112000
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input parameters."
-          },
-          "422": {
-            "description": "No reconstruction cost mapping exists for the given postal-code prefix and property type."
-          }
-        }
-      }
-    },
-    "/auth/otp/login": {
-      "post": {
-        "summary": "Login",
-        "security": [],
-        "servers": [
-          {
-            "url": "https://zeus.ask-wire.com"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "username",
-                  "password"
-                ],
-                "properties": {
-                  "username": {
-                    "type": "string",
-                    "example": "user@example.com"
-                  },
-                  "password": {
-                    "type": "string",
-                    "example": "your_password"
-                  }
-                }
-              }
-            }
-          }
         },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/points-of-interest/": {
-      "post": {
-        "summary": "List points of interest near a coordinate",
-        "servers": [
+        "security": [
           {
-            "url": "https://pandora.ask-wire.com"
+            "ApiKeyAuth": []
           }
-        ],
-        "description": "Returns nearby points of interest (POIs) for an arbitrary latitude/longitude pair, using the same selection logic as the Marketability Report neighbourhood section: up to 16 POIs, at most 3 per place type, with per-category search radii (airport 10 km; metro, tram, train and future metro 2 km; everything else 1 km), ordered nearest-first. Although the operation is a read with no side effects, coordinates are passed in a JSON request body, so the endpoint uses POST. The route requires the trailing slash — a redirected slashless POST can drop its body in some clients.",
-        "operationId": "listPointsOfInterest",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PointOfInterestRequest"
-              },
-              "example": {
-                "latitude": 37.9797085,
-                "longitude": 23.75967373
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Points of interest near the queried coordinate, ordered nearest-first. An empty array means nothing is within range — not an error.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PointOfInterest"
-                  }
-                },
-                "example": [
-                  {
-                    "id": 61086,
-                    "external_id": "w1155869110",
-                    "name_en": "Park",
-                    "name_gr": "Πάρκο",
-                    "place_category": "Park",
-                    "place_type": "park",
-                    "latitude": 37.9797085,
-                    "longitude": 23.75967373,
-                    "distance": 0
-                  },
-                  {
-                    "id": 65625,
-                    "external_id": "n2330727927",
-                    "name_en": "Sklavenitis",
-                    "name_gr": "Σκλαβενίτης",
-                    "place_category": "Supermarket",
-                    "place_type": "supermarket",
-                    "latitude": 37.9802376,
-                    "longitude": 23.7587177,
-                    "distance": 102.38
-                  },
-                  {
-                    "id": 64921,
-                    "external_id": "n5197500021",
-                    "name_en": "Lidl",
-                    "name_gr": "Lidl",
-                    "place_category": "Supermarket",
-                    "place_type": "supermarket",
-                    "latitude": 37.9798503,
-                    "longitude": 23.7608444,
-                    "distance": 103.81
-                  },
-                  {
-                    "id": 48106,
-                    "external_id": "n4384306110",
-                    "name_en": "REVOIL",
-                    "name_gr": "REVOIL",
-                    "place_category": "Energy",
-                    "place_type": "fuel_station",
-                    "latitude": 37.9810814,
-                    "longitude": 23.7596605,
-                    "distance": 152.66
-                  },
-                  {
-                    "id": 26129,
-                    "external_id": "11759",
-                    "name_en": "EYDAP",
-                    "name_gr": "ΕΥΔΑΠ",
-                    "place_category": "Transportation",
-                    "place_type": "bus_stop",
-                    "latitude": 37.9787034,
-                    "longitude": 23.7581591,
-                    "distance": 173.53
-                  },
-                  {
-                    "id": 64524,
-                    "external_id": "n7181693185",
-                    "name_en": "My Market",
-                    "name_gr": "My Market",
-                    "place_category": "Supermarket",
-                    "place_type": "supermarket",
-                    "latitude": 37.9796253,
-                    "longitude": 23.7616994,
-                    "distance": 177.79
-                  },
-                  {
-                    "id": 45860,
-                    "external_id": "w661525262",
-                    "name_en": "AVIN",
-                    "name_gr": "AVIN",
-                    "place_category": "Energy",
-                    "place_type": "fuel_station",
-                    "latitude": 37.98126315,
-                    "longitude": 23.7587619,
-                    "distance": 190.45
-                  },
-                  {
-                    "id": 50418,
-                    "external_id": "n3439694902",
-                    "name_en": "ETEKA",
-                    "name_gr": "ΕΤΕΚΑ",
-                    "place_category": "Energy",
-                    "place_type": "fuel_station",
-                    "latitude": 37.9806927,
-                    "longitude": 23.7576414,
-                    "distance": 209.06
-                  },
-                  {
-                    "id": 24826,
-                    "external_id": "n6193520910",
-                    "name_en": "National Bank of Greece",
-                    "name_gr": "Εθνική Τράπεζα της Ελλάδος",
-                    "place_category": "Bank",
-                    "place_type": "bank",
-                    "latitude": 37.9811669,
-                    "longitude": 23.7578501,
-                    "distance": 227.7
-                  },
-                  {
-                    "id": 51106,
-                    "external_id": "n2830767495",
-                    "name_en": "Prolipsis",
-                    "name_gr": "Πρόληψις",
-                    "place_category": "Medical",
-                    "place_type": "clinic",
-                    "latitude": 37.9805322,
-                    "longitude": 23.7569626,
-                    "distance": 254.66
-                  },
-                  {
-                    "id": 74634,
-                    "external_id": "1014140",
-                    "name_en": "6th Day Epal Athinon",
-                    "name_gr": "6ο Ημερήσιο Επα. Λ. Αθηνών",
-                    "place_category": "Education",
-                    "place_type": "high_school",
-                    "latitude": 37.981939,
-                    "longitude": 23.758828,
-                    "distance": 258.86
-                  },
-                  {
-                    "id": 51145,
-                    "external_id": "n4394190110",
-                    "name_en": "New Medicine",
-                    "name_gr": "Νέα Ιατρική",
-                    "place_category": "Medical",
-                    "place_type": "clinic",
-                    "latitude": 37.9799343,
-                    "longitude": 23.7627978,
-                    "distance": 274.96
-                  },
-                  {
-                    "id": 74898,
-                    "external_id": "1000343",
-                    "name_en": "7th Evening Epa.L Athinon",
-                    "name_gr": "7ο Εσπερινό Επα. Λ Αθηνών",
-                    "place_category": "Education",
-                    "place_type": "high_school",
-                    "latitude": 37.982125,
-                    "longitude": 23.758742,
-                    "distance": 280.84
-                  },
-                  {
-                    "id": 59921,
-                    "external_id": "w790360242",
-                    "name_en": "Park",
-                    "name_gr": "Πάρκο",
-                    "place_category": "Park",
-                    "place_type": "park",
-                    "latitude": 37.9806993,
-                    "longitude": 23.75644097,
-                    "distance": 304.01
-                  },
-                  {
-                    "id": 27341,
-                    "external_id": "60924",
-                    "name_en": "1st Ilision",
-                    "name_gr": "1η Ιλισίων",
-                    "place_category": "Transportation",
-                    "place_type": "bus_stop",
-                    "latitude": 37.9780679,
-                    "longitude": 23.7565904,
-                    "distance": 326.06
-                  },
-                  {
-                    "id": 50677,
-                    "external_id": "n4464612064",
-                    "name_en": "General Hospital \"Alexandra\" (Outpatient Clinics)",
-                    "name_gr": "Γεν. Νοσ. \"Αλεξάνδρα\" (Εξωτερικά Ιατρεία)",
-                    "place_category": "Medical",
-                    "place_type": "hospital",
-                    "latitude": 37.9810314,
-                    "longitude": 23.7562692,
-                    "distance": 332.68
-                  }
-                ]
-              }
-            }
-          },
-          "400": {
-            "description": "Missing `latitude`/`longitude`, out-of-range value, or non-numeric value.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid JWT."
-          }
-        }
+        ]
       }
     },
     "/api/assets/": {
@@ -1816,6 +1234,205 @@
             }
           }
         }
+      },
+      "get": {
+        "summary": "List your properties",
+        "description": "Paginated list of the properties (assets) your organisation manages.",
+        "operationId": "listAssets",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number (1-based).",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "description": "Results per page.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "description": "Only properties in this country.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "greece",
+                "cyprus"
+              ]
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "description": "Why the property was added.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "property_management",
+                "valuation"
+              ]
+            }
+          },
+          {
+            "name": "property_type",
+            "in": "query",
+            "required": false,
+            "description": "Property category, e.g. `Apartment`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "listing_type",
+            "in": "query",
+            "required": false,
+            "description": "Listing type.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sale",
+                "rent",
+                "sold"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "count": 4001,
+                  "next": "http://pandora.ask-wire.com/api/assets/?page=2&page_size=1",
+                  "previous": null,
+                  "results": [
+                    {
+                      "id": 2036065,
+                      "ref_asset_id": null,
+                      "municipality": {
+                        "id": 2275,
+                        "name_en": "Lakatameia, Lakatameia"
+                      },
+                      "municipal_unit": {
+                        "id": 2607,
+                        "name_en": "Agios Nikolaos"
+                      },
+                      "marketability_report_id": 10468,
+                      "marketability_report_status": "draft",
+                      "marketability_report_task_id": 10406,
+                      "marketability_report_task_status": "not_started",
+                      "adjusted_price_sqm": 1654.76315,
+                      "marketability_report_task_approved_at": null,
+                      "files": [],
+                      "images": null,
+                      "sub_assets": [],
+                      "registration_codes": [],
+                      "deleted": false,
+                      "notes": null,
+                      "created_at": "2026-11-26T23:22:11.456900Z",
+                      "modified_at": "2026-11-26T23:22:11.456916Z",
+                      "listing_type": "sale",
+                      "title": null,
+                      "url": null,
+                      "source": null,
+                      "eauction_code": null,
+                      "reference_id": null,
+                      "price": null,
+                      "sales_price": null,
+                      "auction_status": null,
+                      "auction_kind": null,
+                      "auction_notice_date": null,
+                      "auction_conduct_date": null,
+                      "address": "Agios Nikolaos, Dimos Lakatameias, Cyprus",
+                      "country": "cyprus",
+                      "client_id": "cln-XXXXXXXXX",
+                      "created_by": "00000000-0000-0000-0000-000000000000",
+                      "district": null,
+                      "zone_name": null,
+                      "latitude": 35.10687907333745,
+                      "longitude": 33.30698273485986,
+                      "property_type": "Apartment",
+                      "property_usage": null,
+                      "portfolio": null,
+                      "build_area": 108.0,
+                      "basement_area": null,
+                      "land_area": null,
+                      "covered_veranda_area": null,
+                      "uncovered_veranda_area": null,
+                      "construction_year": 2006,
+                      "renovated": null,
+                      "renovation_year": null,
+                      "price_per_sqm": null,
+                      "building_floor_count": null,
+                      "floor_number": 1,
+                      "parking_space": null,
+                      "has_parking_space": null,
+                      "storage_space": null,
+                      "garden": null,
+                      "heating_type": null,
+                      "cooling_type": null,
+                      "number_of_bedrooms": null,
+                      "number_of_bathrooms": null,
+                      "swimming_pool": null,
+                      "condition": null,
+                      "energy_class": null,
+                      "view": null,
+                      "right_of_ownership": null,
+                      "description": null,
+                      "seller": null,
+                      "listing_status": null,
+                      "marketability_report_reference": null,
+                      "owner": null,
+                      "auction": false,
+                      "road_access": true,
+                      "client_name": null,
+                      "share_on_sale": null,
+                      "overview": null,
+                      "coverage_ratio": null,
+                      "building_coefficient": null,
+                      "map_url": null,
+                      "registration_number": null,
+                      "registration_block": null,
+                      "parcel_id": "pcl-LadoQZCMf",
+                      "purpose": "valuation",
+                      "_tmp_neighborhood": null,
+                      "region": 2139,
+                      "regional_unit": null,
+                      "neighborhood": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/assets/{id}/": {
@@ -1862,6 +1479,63 @@
             "description": "Not found"
           }
         }
+      },
+      "get": {
+        "summary": "Get one of your properties",
+        "description": "A single managed property by its Ask Wire ID.",
+        "operationId": "getAsset",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Ask Wire ID of the property.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": 2036140,
+                  "address": "Makariou III Avenue 1, Nicosia, Cyprus",
+                  "country": "cyprus",
+                  "property_type": "Apartment",
+                  "purpose": "property_management"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No property with this ID in your organisation.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "No Asset matches the given query."
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/assets/{assetId}/": {
@@ -1896,6 +1570,1966 @@
           },
           "404": {
             "description": "Not found"
+          }
+        }
+      }
+    },
+    "/api/marketability-report/{id}/export/": {
+      "post": {
+        "summary": "Export a marketability report",
+        "description": "Render a marketability report as a PDF or Word document.",
+        "operationId": "exportMarketabilityReport",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID of the marketability report (`marketability_report_id` on a property).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file_type"
+                ],
+                "properties": {
+                  "file_type": {
+                    "type": "string",
+                    "enum": [
+                      "pdf",
+                      "docx"
+                    ],
+                    "description": "Output format."
+                  },
+                  "template_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Optional URL of a custom document template."
+                  },
+                  "export_options": {
+                    "type": "object",
+                    "description": "Optional export options."
+                  }
+                }
+              },
+              "example": {
+                "file_type": "pdf"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The exported file.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": "Invalid input data",
+                  "details": "{'file_type': [ErrorDetail(string='\"xlsx\" is not a valid choice.', code='invalid_choice')]}"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No marketability report with this ID.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "No MarketabilityReport matches the given query."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/regions/": {
+      "get": {
+        "summary": "List regions",
+        "description": "Regions (level 3 of the administrative hierarchy).",
+        "operationId": "listRegions",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cyprus",
+                "greece"
+              ]
+            },
+            "description": "* `greece` - Greece\n* `cyprus` - Cyprus"
+          },
+          {
+            "in": "query",
+            "name": "created_at",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modified_at",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name_en",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name_gr",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "A page number within the paginated result set.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": false,
+            "in": "query",
+            "description": "Number of results to return per page.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "parent_code",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Multiple values may be separated by commas.",
+            "explode": false,
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "parent_id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "count": 18,
+                  "next": "http://pandora.ask-wire.com/api/regions/?page=2&page_size=2",
+                  "previous": null,
+                  "results": [
+                    {
+                      "id": 2139,
+                      "created_at": "2025-12-04T13:43:12.749209Z",
+                      "modified_at": "2025-12-04T13:43:12.749220Z",
+                      "country": "cyprus",
+                      "parent_id": null,
+                      "name_gr": "Λευκωσια",
+                      "name_en": "Lefkosia",
+                      "level": 3,
+                      "code": "1",
+                      "parent_code": ""
+                    },
+                    {
+                      "id": 1,
+                      "created_at": "2023-06-27T12:26:22.038869Z",
+                      "modified_at": "2023-06-27T12:26:22.038885Z",
+                      "country": "greece",
+                      "parent_id": null,
+                      "name_gr": "Ανατολικής Μακεδονίας και Θράκης",
+                      "name_en": "Eastern Macedonia and Thrace",
+                      "level": 3,
+                      "code": "111",
+                      "parent_code": "11"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/municipal-units/": {
+      "get": {
+        "summary": "List municipal units",
+        "description": "Municipal units (level 6 of the administrative hierarchy).",
+        "operationId": "listMunicipalUnits",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cyprus",
+                "greece"
+              ]
+            },
+            "description": "* `greece` - Greece\n* `cyprus` - Cyprus"
+          },
+          {
+            "in": "query",
+            "name": "created_at",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modified_at",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name_en",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name_gr",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "A page number within the paginated result set.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": false,
+            "in": "query",
+            "description": "Number of results to return per page.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "parent_code",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Multiple values may be separated by commas.",
+            "explode": false,
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "parent_id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "count": 1131,
+                  "next": "http://pandora.ask-wire.com/api/municipal-units/?page=2&page_size=1",
+                  "previous": null,
+                  "results": [
+                    {
+                      "id": 488,
+                      "created_at": "2023-06-27T12:36:41.657757Z",
+                      "modified_at": "2023-06-27T12:36:41.657784Z",
+                      "country": "greece",
+                      "parent_id": 408,
+                      "name_gr": "Χανίων",
+                      "name_en": "Chania",
+                      "level": 6,
+                      "code": "740101",
+                      "parent_code": "7401"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/administrative-divisions/details/": {
+      "get": {
+        "summary": "Locate a coordinate",
+        "description": "Every administrative division containing a coordinate, from region to neighbourhood.",
+        "operationId": "locateAdministrativeDivisions",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "description": "Latitude (WGS84).",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "description": "Longitude (WGS84).",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "neighborhood": {
+                    "id": 1469,
+                    "country": "greece",
+                    "parent_id": 1016,
+                    "name_gr": "Εμπορικό Τρίγωνο",
+                    "name_en": "Emporiko Trigono",
+                    "level": 8,
+                    "code": "45010019",
+                    "parent_code": "450100"
+                  },
+                  "municipal_unit": {
+                    "id": 1016,
+                    "country": "greece",
+                    "parent_id": 112,
+                    "name_gr": "Αθηναίων",
+                    "name_en": "Athens",
+                    "level": 6,
+                    "code": "450100",
+                    "parent_code": "4501"
+                  },
+                  "municipality": {
+                    "id": 112,
+                    "country": "greece",
+                    "parent_id": 87,
+                    "name_gr": "Αθηναίων",
+                    "name_en": "Athens",
+                    "level": 5,
+                    "code": "4501",
+                    "parent_code": "45"
+                  },
+                  "regional_unit": {
+                    "id": 87,
+                    "country": "greece",
+                    "parent_id": 13,
+                    "name_gr": "Κεντρικού Τομέα Αθηνών",
+                    "name_en": "Central Athens",
+                    "level": 4,
+                    "code": "45",
+                    "parent_code": "351"
+                  },
+                  "region": {
+                    "id": 13,
+                    "country": "greece",
+                    "parent_id": null,
+                    "name_gr": "Αττικής",
+                    "name_en": "Attica",
+                    "level": 3,
+                    "code": "351",
+                    "parent_code": "35"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sellers/": {
+      "get": {
+        "summary": "List sellers",
+        "description": "Agencies, banks, servicers and other parties that list or sell properties.",
+        "operationId": "listSellers",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "address",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "administrative_division",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "client_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "company_name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "created_at",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "display_name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "email",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "external_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ids",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            },
+            "description": "Multiple values may be separated by commas.",
+            "explode": false,
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "is_public",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modified_at",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "A page number within the paginated result set.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": false,
+            "in": "query",
+            "description": "Number of results to return per page.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "phone",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "registration",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sync_enabled",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sync_to_portfolio_management",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "website",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "count": 7626,
+                  "next": "http://pandora.ask-wire.com/api/sellers/?page=2&page_size=1",
+                  "previous": null,
+                  "results": [
+                    {
+                      "id": 159,
+                      "created_at": "2023-08-03T07:20:00.549548Z",
+                      "modified_at": "2023-08-03T07:20:00.588858Z",
+                      "name": "Κωνσταντινίδης Real Estate",
+                      "kind": "Agency",
+                      "source": "spitogatos",
+                      "address": "Γλυφάδα",
+                      "email": null,
+                      "phone": null,
+                      "website": null,
+                      "sync_enabled": true,
+                      "sync_to_portfolio_management": false,
+                      "company_name": null,
+                      "client_id": null,
+                      "external_id": "spg:2985",
+                      "registration": null,
+                      "display_name": "Κωνσταντινίδης Real Estate",
+                      "is_public": true,
+                      "administrative_division": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales-activity/": {
+      "get": {
+        "summary": "Greece sales activity",
+        "description": "Aggregated Greek transaction statistics for an area and period.",
+        "operationId": "greeceSalesActivity",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "admin_division_5_id",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Filter listings based on administrative division id - level 5"
+          },
+          {
+            "in": "query",
+            "name": "admin_division_6_id",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Filter listings based on administrative division id - level 6"
+          },
+          {
+            "in": "query",
+            "name": "property_category",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "commercial",
+                "industrial",
+                "land",
+                "leisure",
+                "other",
+                "residential"
+              ]
+            },
+            "description": "Filter transaction data based on the property category"
+          },
+          {
+            "in": "query",
+            "name": "timeframe",
+            "schema": {
+              "type": "integer",
+              "default": "60"
+            },
+            "description": "Timeframe in months to filter transaction data"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "sales_volume": 2861930204.7,
+                  "number_of_sales": 27737,
+                  "median_price": 53520.41,
+                  "q1": 20000.0,
+                  "q3": 110000.0,
+                  "typical_range": {
+                    "q1": 20000.0,
+                    "q3": 110000.0
+                  },
+                  "sales_per_year": [
+                    {
+                      "year": 2021,
+                      "sales_volume": 312
+                    },
+                    {
+                      "year": 2022,
+                      "sales_volume": 5838
+                    }
+                  ],
+                  "latest_sales": [
+                    {
+                      "property_type": "apartment",
+                      "contracted_at": "Oct-26",
+                      "price": 335000.0,
+                      "main_area": 90.13
+                    },
+                    {
+                      "property_type": "parking",
+                      "contracted_at": "Oct-26",
+                      "price": 33000.0,
+                      "main_area": 10.12
+                    }
+                  ],
+                  "price_per_bucket": {
+                    "0-150k": 23261,
+                    "150-300k": 3394,
+                    "300-500k": 600,
+                    "500k-1M": 311,
+                    ">1M": 171
+                  },
+                  "market_activity": [
+                    {
+                      "year": 2021,
+                      "sales_volume": 20173474.66,
+                      "median": 35100.0,
+                      "q1": 15000.0,
+                      "q3": 65250.0
+                    },
+                    {
+                      "year": 2022,
+                      "sales_volume": 477873823.58,
+                      "median": 42023.020000000004,
+                      "q1": 16500.0,
+                      "q3": 90000.0
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/districts/": {
+      "get": {
+        "summary": "List Cyprus districts",
+        "description": "The six districts of Cyprus.",
+        "operationId": "listCyprusDistricts",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "created_at",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modified_at",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name_en",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name_gr",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": "dst-GY9t5mFJL",
+                    "code": "6",
+                    "name_en": "Pafos",
+                    "name_gr": "Παφος"
+                  },
+                  {
+                    "id": "dst-8BVC4UAeW",
+                    "code": "5",
+                    "name_en": "Lemesos",
+                    "name_gr": "Λεμεσος"
+                  }
+                ]
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/villages/": {
+      "get": {
+        "summary": "List Cyprus villages and municipalities",
+        "description": "Cypriot communities and municipalities (the cadastral village level).",
+        "operationId": "listCyprusVillages",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "center",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "created_at",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "district_code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_occupied",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modified_at",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name_en",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name_gr",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "urban_degree",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": "vlg-GAiEJYwys",
+                    "code": "468",
+                    "name_en": "Mosfili",
+                    "name_gr": "Μοσφιλι",
+                    "district_code": "1",
+                    "urban_degree": 3
+                  },
+                  {
+                    "id": "vlg-YhtCzRqks",
+                    "code": "467",
+                    "name_en": "Mansoura",
+                    "name_gr": "Μανσουρα",
+                    "district_code": "1",
+                    "urban_degree": 3
+                  }
+                ]
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/villages/{id}/": {
+      "get": {
+        "summary": "Get a Cyprus village or municipality",
+        "description": "One village or municipality with its outline, centre point and 2021 demographic profile.",
+        "operationId": "getCyprusVillage",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Village ID, e.g. `vlg-8jWujfQNA`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "vlg-8jWujfQNA",
+                  "center": {
+                    "id": "feat-FEWopsCYK",
+                    "geometry": {
+                      "type": "Point",
+                      "coordinates": "…"
+                    },
+                    "external_id": "cntr-vlg-8jWujfQNA",
+                    "type": "Feature",
+                    "feature_type": "village_center",
+                    "properties": {
+                      "id": "vlg-8jWujfQNA",
+                      "code": "13",
+                      "name_en": "Dimos Aglantzias",
+                      "name_gr": "Δημος Αγλαντζιας",
+                      "district_code": "1"
+                    },
+                    "modified_at": "2023-08-02T09:08:36.385114Z",
+                    "created_at": "2023-08-02T09:08:04.243386Z"
+                  },
+                  "current_demographic_profile": {
+                    "population": 21544,
+                    "population_0_to_24": 5069,
+                    "population_25_to_64": 11865,
+                    "population_65_plus": 4610,
+                    "area_sqkm": 31.18,
+                    "density_per_sqkm": 690.96,
+                    "year": 2021
+                  },
+                  "geometry": {
+                    "type": "Polygon",
+                    "coordinates": "…"
+                  },
+                  "code": "13",
+                  "district_code": "1",
+                  "name_en": "Lefkosia, Aglantzia",
+                  "name_gr": "Λευκωσια, Αγλαντζια",
+                  "urban_degree": 1,
+                  "is_occupied": false,
+                  "modified_at": "2024-09-02T07:50:43.913755Z",
+                  "created_at": "2021-03-08T10:10:40.542718Z"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/quarters/": {
+      "get": {
+        "summary": "List Cyprus quarters",
+        "description": "Quarters (urban neighbourhoods) inside Cypriot municipalities.",
+        "operationId": "listCyprusQuarters",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "created_at",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "district_code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_occupied",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modified_at",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name_en",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name_gr",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "village_code",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": "qrt-N2oFCmqS8",
+                    "code": "29",
+                    "name_en": "Neapoli",
+                    "name_gr": "Νεαπολη",
+                    "district_code": "1",
+                    "village_code": "0"
+                  },
+                  {
+                    "id": "qrt-WVz88LFbF",
+                    "code": "28",
+                    "name_en": "Karamanzante",
+                    "name_gr": "Καραμανζαντε",
+                    "district_code": "1",
+                    "village_code": "0"
+                  }
+                ]
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/quarters/{id}/": {
+      "get": {
+        "summary": "Get a Cyprus quarter",
+        "description": "One quarter with its outline and demographic profile.",
+        "operationId": "getCyprusQuarter",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Quarter ID, e.g. `qrt-N2oFCmqS8`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "qrt-N2oFCmqS8",
+                  "current_demographic_profile": null,
+                  "geometry": {
+                    "type": "Polygon",
+                    "coordinates": "…"
+                  },
+                  "code": "29",
+                  "district_code": "1",
+                  "village_code": "0",
+                  "name_en": "Neapoli",
+                  "name_gr": "Νεαπολη",
+                  "is_occupied": false,
+                  "modified_at": "2021-09-28T08:42:22.257254Z",
+                  "created_at": "2021-03-08T10:41:39.754974Z"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/sales-activity/": {
+      "get": {
+        "summary": "Cyprus sales activity",
+        "description": "Aggregated Cypriot transaction statistics for a district, village or quarter.",
+        "operationId": "cyprusSalesActivity",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "asset_kind",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Specifies the type of the property (e.g. apartment)"
+          },
+          {
+            "in": "query",
+            "name": "cleansed_at_after",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Specifies the minimum cleansed date (format: YYYY-MM-DD)"
+          },
+          {
+            "in": "query",
+            "name": "cleansed_at_before",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Specifies the maximum cleansed date (format: YYYY-MM-DD)"
+          },
+          {
+            "in": "query",
+            "name": "district_code",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Specifies the unique code of the district"
+          },
+          {
+            "in": "query",
+            "name": "district_name",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Specifies the name of the district"
+          },
+          {
+            "in": "query",
+            "name": "quarter_name",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Specifies the name of the quarter"
+          },
+          {
+            "in": "query",
+            "name": "village_code",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Specifies the unique code of the village"
+          },
+          {
+            "in": "query",
+            "name": "village_name",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Specifies the name of the village"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "sales_per_year": [
+                    {
+                      "year": 2025,
+                      "sales_volume": 32
+                    },
+                    {
+                      "year": 2026,
+                      "sales_volume": 332
+                    }
+                  ],
+                  "market_activity": [
+                    {
+                      "year": 2025,
+                      "sales_volume": 6770350.0,
+                      "median": 155000.0,
+                      "q1": 97250.0,
+                      "q3": 286250.0
+                    },
+                    {
+                      "year": 2026,
+                      "sales_volume": 69321428.0,
+                      "median": 130000.0,
+                      "q1": 103750.0,
+                      "q3": 190000.0
+                    }
+                  ],
+                  "sales_volume": 76091778.0,
+                  "number_of_sales": 364,
+                  "median_price": 131000.0,
+                  "q1": 103000.0,
+                  "q3": 195250.0,
+                  "latest_sales": [
+                    {
+                      "type": "House",
+                      "date": "Oct-26",
+                      "price": 240000.0,
+                      "area": 131.0
+                    },
+                    {
+                      "type": "Apartment",
+                      "date": "Oct-26",
+                      "price": 138000.0,
+                      "area": null
+                    }
+                  ],
+                  "price_per_bucket": {
+                    "0-150k": 231,
+                    "150-300k": 86,
+                    "300-500k": 34,
+                    "500k-1M": 11,
+                    ">1M": 2
+                  },
+                  "typical_range": {
+                    "q1": 103000.0,
+                    "q3": 195250.0
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/map/sheets/": {
+      "get": {
+        "summary": "List cadastral sheets",
+        "description": "Cadastral map sheets covering a village or quarter.",
+        "operationId": "listCadastralSheets",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "district_code",
+            "in": "query",
+            "required": true,
+            "description": "District code from List Cyprus districts.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "village_code",
+            "in": "query",
+            "required": true,
+            "description": "Village code from List Cyprus villages.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "quarter_code",
+            "in": "query",
+            "required": false,
+            "description": "Quarter code, for municipalities split into quarters.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "sheets": [
+                    null,
+                    "0"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/map/plans/": {
+      "get": {
+        "summary": "List cadastral plans",
+        "description": "Cadastral plans inside one or more sheets.",
+        "operationId": "listCadastralPlans",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "district_code",
+            "in": "query",
+            "required": true,
+            "description": "District code from List Cyprus districts.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "village_code",
+            "in": "query",
+            "required": true,
+            "description": "Village code from List Cyprus villages.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "quarter_code",
+            "in": "query",
+            "required": false,
+            "description": "Quarter code, for municipalities split into quarters.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sheets",
+            "in": "query",
+            "required": true,
+            "description": "Comma-separated sheet numbers.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "plans": [
+                    "63E2",
+                    "01E1"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/map/parcel-blocks/": {
+      "get": {
+        "summary": "List parcel blocks",
+        "description": "Parcel blocks inside one or more cadastral plans.",
+        "operationId": "listParcelBlocks",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "district_code",
+            "in": "query",
+            "required": true,
+            "description": "District code from List Cyprus districts.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "village_code",
+            "in": "query",
+            "required": true,
+            "description": "Village code from List Cyprus villages.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "quarter_code",
+            "in": "query",
+            "required": false,
+            "description": "Quarter code, for municipalities split into quarters.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "plans",
+            "in": "query",
+            "required": true,
+            "description": "Comma-separated plan identifiers.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "parcel_blocks": [
+                    "2",
+                    "4"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/registration_blocks/": {
+      "get": {
+        "summary": "List registration blocks",
+        "description": "Land Registry registration blocks in a village or quarter.",
+        "operationId": "listRegistrationBlocks",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "district_code",
+            "in": "query",
+            "required": true,
+            "description": "District code from List Cyprus districts.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "village_code",
+            "in": "query",
+            "required": true,
+            "description": "Village code from List Cyprus villages.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "quarter_code",
+            "in": "query",
+            "required": false,
+            "description": "Quarter code, for municipalities split into quarters.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": [
+                  "0",
+                  "1"
+                ]
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/cadastral-search/": {
+      "get": {
+        "summary": "Find a parcel by registration",
+        "description": "Locate a Cypriot parcel from its Land Registry registration block and number.",
+        "operationId": "findParcelByRegistration",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "district_code",
+            "schema": {
+              "type": "string"
+            },
+            "description": "District code",
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "quarter_code",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Quarter code (optional)"
+          },
+          {
+            "in": "query",
+            "name": "registration_block",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Registration block identifier",
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "registration_number",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Registration number identifier",
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "village_code",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Village code",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "pcl-EqKzL6pMM",
+                  "geometry": {
+                    "type": "Polygon",
+                    "coordinates": "…"
+                  },
+                  "coordinates": {
+                    "latitude": 35.15415362369378,
+                    "longitude": 33.400174169055035
+                  },
+                  "feature_id": "feat-FA2pT4ysn"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No parcel matches.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "No parcels found for the given registration data"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/cadastral-search/by-parcel/": {
+      "get": {
+        "summary": "Find a parcel by sheet, plan and number",
+        "description": "Locate a Cypriot parcel from its cadastral sheet, plan, block and parcel number.",
+        "operationId": "findParcelBySheetPlan",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sheet",
+            "in": "query",
+            "required": true,
+            "description": "Cadastral sheet.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "plan",
+            "in": "query",
+            "required": true,
+            "description": "Cadastral plan.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parcel_block",
+            "in": "query",
+            "required": false,
+            "description": "Parcel block, when the plan is divided into blocks.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parcel_number",
+            "in": "query",
+            "required": true,
+            "description": "Parcel (plot) number.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "pcl-EqKzL6pMM",
+                  "geometry": {
+                    "type": "Polygon",
+                    "coordinates": "…"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid `Api-Token` header.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid authorization header"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No parcel matches.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Parcel not found."
+                }
+              }
+            }
           }
         }
       }
@@ -2235,118 +3869,6 @@
           },
           "message": {
             "type": "string"
-          }
-        }
-      },
-      "PointOfInterestRequest": {
-        "type": "object",
-        "required": [
-          "latitude",
-          "longitude"
-        ],
-        "properties": {
-          "latitude": {
-            "type": "number",
-            "minimum": -90,
-            "maximum": 90,
-            "description": "Latitude to search around.",
-            "example": 40.712776
-          },
-          "longitude": {
-            "type": "number",
-            "minimum": -180,
-            "maximum": 180,
-            "description": "Longitude to search around.",
-            "example": -74.005974
-          }
-        }
-      },
-      "PointOfInterest": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "description": "POI identifier."
-          },
-          "external_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Identifier from the source dataset."
-          },
-          "name_en": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "English name."
-          },
-          "name_gr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Greek name."
-          },
-          "place_category": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Source-provided category label."
-          },
-          "place_type": {
-            "type": "string",
-            "description": "POI type.",
-            "enum": [
-              "airport",
-              "bank",
-              "bus_stop",
-              "bus_station",
-              "metro_station",
-              "future_metro_station",
-              "tram_station",
-              "elementary_school",
-              "high_school",
-              "primary_school",
-              "kindergarden",
-              "hospital",
-              "clinic",
-              "park",
-              "playground",
-              "fuel_station",
-              "sports",
-              "church",
-              "police",
-              "post_office",
-              "shopping_mall",
-              "train_station",
-              "university",
-              "city_hall",
-              "supermarket"
-            ]
-          },
-          "latitude": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "POI latitude."
-          },
-          "longitude": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "POI longitude."
-          },
-          "distance": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "Distance from the queried point, in metres, rounded to 2 decimals."
           }
         }
       },
@@ -3037,15 +4559,11 @@
       }
     },
     "securitySchemes": {
-      "bearerAuth": {
-        "type": "http",
-        "scheme": "bearer",
-        "bearerFormat": "JWT"
-      },
       "ApiKeyAuth": {
         "type": "apiKey",
         "in": "header",
-        "name": "Api-Token"
+        "name": "Api-Token",
+        "description": "API token issued by Ask Wire, sent in the `Api-Token` header."
       }
     }
   }

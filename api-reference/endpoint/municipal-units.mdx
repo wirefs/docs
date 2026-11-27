@@ -1,0 +1,97 @@
+---
+title: "List municipal units"
+description: "Level 6 of the administrative hierarchy: the units that make up each municipality."
+openapi: "GET /api/municipal-units/"
+---
+
+## Overview
+
+Municipal units are level 6 in Ask Wire's administrative hierarchy: region (3) → regional unit (4) → municipality (5) → **municipal unit (6)** → neighbourhood (8). In Greece they are mostly the former municipalities that were merged into today's larger ones in the 2011 Kallikratis reform, so they match the town or district names people still use. For example, the municipality of Chania contains the municipal unit of Chania (`code` 740101, `parent_code` 7401) alongside the surrounding former municipalities. There are 1,131 in total.
+
+Use a municipal unit's `id` as `municipal_unit` on [List properties](/api-reference/endpoint/get), or as `admin_division_6_id` on [Greece sales activity](/api-reference/endpoint/greece-sales-activity) to get statistics at this finer level. Use `parent_id` with a municipality `id` to list the units inside one municipality.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+| Parameter     | Type     | Description |
+| ------------- | -------- | ----------- |
+| `page`        | integer  | Page number (1-based). |
+| `page_size`   | integer  | Results per page. |
+| `country`     | string   | `greece` or `cyprus`. |
+| `code`        | string   | Exact official code. |
+| `name_en`     | string   | Exact English name. |
+| `name_gr`     | string   | Exact Greek name. |
+| `parent_id`   | integer  | Only children of this division (Ask Wire ID). |
+| `parent_code` | array    | Only children of these divisions (official codes, comma-separated). |
+| `level`       | integer  | Hierarchy level. |
+| `created_at`, `modified_at` | datetime | Exact timestamp match (ISO 8601). |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/municipal-units/?parent_id=112" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+{
+  "count": 1131,
+  "next": "http://pandora.ask-wire.com/api/municipal-units/?page=2&page_size=1",
+  "previous": null,
+  "results": [
+    {
+      "id": 488,
+      "created_at": "2023-06-27T12:36:41.657757Z",
+      "modified_at": "2023-06-27T12:36:41.657784Z",
+      "country": "greece",
+      "parent_id": 408,
+      "name_gr": "Χανίων",
+      "name_en": "Chania",
+      "level": 6,
+      "code": "740101",
+      "parent_code": "7401"
+    }
+  ]
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of results across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The records on this page. |
+
+### Administrative division object
+
+| Field         | Type     | Description |
+| ------------- | -------- | ----------- |
+| `id`          | integer  | Ask Wire ID of the division. Use it as a filter on other endpoints. |
+| `name_en`     | string   | Name in English (transliterated). |
+| `name_gr`     | string   | Name in Greek. |
+| `code`        | string   | Official statistical code. Codes nest: a child's code starts with, or is derived from, its parent's. |
+| `parent_code` | string   | Official code of the parent division. Empty at the top level. |
+| `parent_id`   | integer \| null | Ask Wire ID of the parent division. `null` at the top level. |
+| `level`       | integer  | Hierarchy level: 3 region, 4 regional unit, 5 municipality, 6 municipal unit, 8 neighbourhood. |
+| `country`     | string   | `greece` or `cyprus`. |
+| `created_at`, `modified_at` | datetime | Record timestamps. |

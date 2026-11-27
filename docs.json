@@ -20,13 +20,59 @@
             ]
           },
           {
-            "group": "Properties & Listings",
+            "group": "Your properties",
             "pages": [
+              "api-reference/endpoint/assets-list",
+              "api-reference/endpoint/assets-get",
               "api-reference/endpoint/create",
               "api-reference/endpoint/update",
-              "api-reference/endpoint/delete"
+              "api-reference/endpoint/delete",
+              "api-reference/endpoint/marketability-export"
             ],
             "expanded": true
+          },
+          {
+            "group": "Market listings",
+            "pages": [
+              "api-reference/endpoint/get",
+              "api-reference/endpoint/get-by-id",
+              "api-reference/endpoint/get-by-reference-id",
+              "api-reference/endpoint/sellers"
+            ],
+            "expanded": true
+          },
+          {
+            "group": "Greece: places and market",
+            "pages": [
+              "api-reference/endpoint/locate",
+              "api-reference/endpoint/regions",
+              "api-reference/endpoint/regional-units",
+              "api-reference/endpoint/municipalities",
+              "api-reference/endpoint/municipal-units",
+              "api-reference/endpoint/greece-sales-activity"
+            ]
+          },
+          {
+            "group": "Cyprus: places and market",
+            "pages": [
+              "api-reference/endpoint/cy-districts",
+              "api-reference/endpoint/cy-villages",
+              "api-reference/endpoint/cy-village",
+              "api-reference/endpoint/cy-quarters",
+              "api-reference/endpoint/cy-quarter",
+              "api-reference/endpoint/cy-sales-activity"
+            ]
+          },
+          {
+            "group": "Cyprus: find a plot",
+            "pages": [
+              "api-reference/endpoint/cy-sheets",
+              "api-reference/endpoint/cy-plans",
+              "api-reference/endpoint/cy-parcel-blocks",
+              "api-reference/endpoint/cy-find-by-parcel",
+              "api-reference/endpoint/cy-registration-blocks",
+              "api-reference/endpoint/cy-find-by-registration"
+            ]
           }
         ]
       }

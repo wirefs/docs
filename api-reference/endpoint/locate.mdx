@@ -1,0 +1,113 @@
+---
+title: "Locate a coordinate"
+description: "Find every administrative division that contains a point, from region down to neighbourhood."
+openapi: "GET /api/administrative-divisions/details/"
+---
+
+## Overview
+
+Reverse-geocodes a coordinate into Ask Wire's administrative hierarchy. Given a latitude and longitude, it returns the neighbourhood, municipal unit, municipality, regional unit and region that contain the point, each with its Ask Wire `id`, official `code` and names.
+
+Use it when you have a location but not its place IDs. For example, you can place a property you geocoded yourself, then pass the IDs to [List properties](/api-reference/endpoint/get) (filter by `municipality`, `municipal_unit` or `neighborhood`) or [Greece sales activity](/api-reference/endpoint/greece-sales-activity) to get the local market for that point. It replaces walking the hierarchy one level at a time with [List regions](/api-reference/endpoint/regions), [List regional units](/api-reference/endpoint/regional-units), [List municipalities](/api-reference/endpoint/municipalities) and [List municipal units](/api-reference/endpoint/municipal-units).
+
+Levels that don't cover the point come back `null`. Neighbourhoods exist mainly in large cities.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+| Parameter | Type   | Required | Description |
+| --------- | ------ | -------- | ----------- |
+| `lat`     | number | Yes      | Latitude, WGS84 decimal degrees. |
+| `lng`     | number | Yes      | Longitude, WGS84 decimal degrees. |
+
+Leaving either out returns `400 {"lat": ["This field is required."], "lng": ["This field is required."]}`.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/administrative-divisions/details/?lat=37.98&lng=23.73" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+{
+  "neighborhood": {
+    "id": 1469,
+    "country": "greece",
+    "parent_id": 1016,
+    "name_gr": "Εμπορικό Τρίγωνο",
+    "name_en": "Emporiko Trigono",
+    "level": 8,
+    "code": "45010019",
+    "parent_code": "450100"
+  },
+  "municipal_unit": {
+    "id": 1016,
+    "country": "greece",
+    "parent_id": 112,
+    "name_gr": "Αθηναίων",
+    "name_en": "Athens",
+    "level": 6,
+    "code": "450100",
+    "parent_code": "4501"
+  },
+  "municipality": {
+    "id": 112,
+    "country": "greece",
+    "parent_id": 87,
+    "name_gr": "Αθηναίων",
+    "name_en": "Athens",
+    "level": 5,
+    "code": "4501",
+    "parent_code": "45"
+  },
+  "regional_unit": {
+    "id": 87,
+    "country": "greece",
+    "parent_id": 13,
+    "name_gr": "Κεντρικού Τομέα Αθηνών",
+    "name_en": "Central Athens",
+    "level": 4,
+    "code": "45",
+    "parent_code": "351"
+  },
+  "region": {
+    "id": 13,
+    "country": "greece",
+    "parent_id": null,
+    "name_gr": "Αττικής",
+    "name_en": "Attica",
+    "level": 3,
+    "code": "351",
+    "parent_code": "35"
+  }
+}
+```
+
+| Field            | Type            | Description |
+| ---------------- | --------------- | ----------- |
+| `neighborhood`   | object \| null | Level 8 division containing the point. |
+| `municipal_unit` | object \| null | Level 6 division. |
+| `municipality`   | object \| null | Level 5 division. |
+| `regional_unit`  | object \| null | Level 4 division. |
+| `region`         | object \| null | Level 3 division. |
+
+Each object has `id`, `country`, `parent_id`, `name_gr`, `name_en`, `level`, `code` and `parent_code`, as described in [List regions](/api-reference/endpoint/regions#administrative-division-object).

@@ -1,0 +1,78 @@
+---
+title: "Find a parcel by registration"
+description: "Locate a Cypriot plot from its title-deed (Land Registry) reference."
+openapi: "GET /core/cadastral-search/"
+---
+
+## Overview
+
+Every plot of land in Cyprus has two official identities in the Department of Lands and Surveys:
+
+- **On the cadastral map**: a *sheet* (a large map tile), a *plan* (a more detailed map inside the sheet), sometimes a *parcel block*, and the *parcel number*. This is what appears on survey plans and the online cadastral map.
+- **In the Land Registry**: a *registration block* and *registration number* within the district and village. This is what appears on title deeds.
+
+Ask Wire resolves either identity to the parcel's ID and boundary. The listing endpoints below exist to fill search forms step by step, so a user only ever picks from values that exist.
+
+This is the last step of the title-deed search: given the district, village (and quarter, if any), registration block and registration number printed on a title deed, it returns the parcel's Ask Wire ID, boundary and centre point. Use it to place a property on the map from its title deed, to check that a deed reference is real, or to get the plot's outline for a valuation or a site plan.
+
+If you have the map reference instead (sheet, plan and parcel number), use [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel). Both return the same parcel ID.
+
+A reference that matches no parcel returns `404 {"detail": "No parcels found for the given registration data"}`.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `district_code` | string | Yes | District code, from [List Cyprus districts](/api-reference/endpoint/cy-districts). |
+| `village_code`  | string | Yes | Village code, from [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages). |
+| `quarter_code`  | string | No  | Quarter code, from [List Cyprus quarters](/api-reference/endpoint/cy-quarters), for municipalities divided into quarters. |
+| `registration_block`  | string | Yes | Registration block, from [List registration blocks](/api-reference/endpoint/cy-registration-blocks). |
+| `registration_number` | string | Yes | Registration number from the title deed. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/cadastral-search/?district_code=1&village_code=13&registration_block=1&registration_number=2" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+{
+  "id": "pcl-EqKzL6pMM",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": "…"
+  },
+  "coordinates": {
+    "latitude": 35.15415362369378,
+    "longitude": 33.400174169055035
+  },
+  "feature_id": "feat-FA2pT4ysn"
+}
+```
+
+| Field         | Type   | Description |
+| ------------- | ------ | ----------- |
+| `id`          | string | Ask Wire parcel ID (`pcl-…`). |
+| `geometry`    | object | The parcel's boundary as a GeoJSON polygon, `[longitude, latitude]` (some coordinates carry a third, zero elevation value). |
+| `coordinates` | object | The parcel's centre: `latitude` and `longitude`. |
+| `feature_id`  | string | ID of the parcel's map feature (`feat-…`). |

@@ -1,0 +1,84 @@
+---
+title: "List Cyprus villages and municipalities"
+description: "Every community and municipality in Cyprus, with the codes the cadastral lookups use."
+openapi: "GET /core/villages/"
+---
+
+## Overview
+
+Cyprus geography follows the Department of Lands and Surveys: the island is split into six **districts**, each district into **villages** (rural communities, and the municipalities of the towns), and the larger municipalities into **quarters** (urban neighbourhoods). These are the same units the Land Registry uses to identify every plot of land, so they also drive the cadastral lookups.
+
+In this system a *village* is any community at the level below the district. That includes rural villages (for example Mosfili) and urban municipalities (for example Strovolos, or `Lefkosia, Aglantzia`). A village is identified by its `district_code` plus its own `code`, and that pair is what [Cyprus sales activity](/api-reference/endpoint/cy-sales-activity), the cadastral lookups ([sheets](/api-reference/endpoint/cy-sheets), [registration blocks](/api-reference/endpoint/cy-registration-blocks) and so on) and [List Cyprus quarters](/api-reference/endpoint/cy-quarters) take.
+
+`urban_degree` classifies the community from more urban to more rural. Town municipalities such as Strovolos are `1` and remote villages are `3`. `is_occupied` marks communities in the area not under the control of the Republic.
+
+Filter with `district_code` to list one district's communities (Lefkosia has 174). The response is a plain JSON array with no pagination. For a village's outline, centre and population, use [Get a Cyprus village or municipality](/api-reference/endpoint/cy-village).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+All optional, all exact matches.
+
+| Parameter       | Type    | Description |
+| --------------- | ------- | ----------- |
+| `district_code` | string  | Only villages in this district (from [List Cyprus districts](/api-reference/endpoint/cy-districts)). |
+| `code`          | string  | Village code within the district. |
+| `id`            | string  | Village ID (`vlg-…`). |
+| `name_en`, `name_gr` | string | Exact name. |
+| `urban_degree`  | integer | `1` (urban) to `3` (rural). |
+| `is_occupied`   | boolean | Only communities in (or outside) the area not under government control. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/villages/?district_code=1" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+[
+  {
+    "id": "vlg-GAiEJYwys",
+    "code": "468",
+    "name_en": "Mosfili",
+    "name_gr": "Μοσφιλι",
+    "district_code": "1",
+    "urban_degree": 3
+  },
+  {
+    "id": "vlg-YhtCzRqks",
+    "code": "467",
+    "name_en": "Mansoura",
+    "name_gr": "Μανσουρα",
+    "district_code": "1",
+    "urban_degree": 3
+  }
+]
+```
+
+| Field           | Type    | Description |
+| --------------- | ------- | ----------- |
+| `id`            | string  | Ask Wire village ID (`vlg-…`). |
+| `code`          | string  | Village code, unique within its district. Pass it as `village_code` elsewhere. |
+| `district_code` | string  | Code of the district the village is in. |
+| `name_en`       | string  | Name in English. Municipal communities inside a town are written `Town, Community`. |
+| `name_gr`       | string  | Name in Greek. |
+| `urban_degree`  | integer | `1` (urban) to `3` (rural). |

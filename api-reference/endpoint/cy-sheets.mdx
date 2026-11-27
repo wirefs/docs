@@ -1,0 +1,65 @@
+---
+title: "List cadastral sheets"
+description: "The cadastral map sheets that cover a Cypriot village or quarter."
+openapi: "GET /core/map/sheets/"
+---
+
+## Overview
+
+Every plot of land in Cyprus has two official identities in the Department of Lands and Surveys:
+
+- **On the cadastral map**: a *sheet* (a large map tile), a *plan* (a more detailed map inside the sheet), sometimes a *parcel block*, and the *parcel number*. This is what appears on survey plans and the online cadastral map.
+- **In the Land Registry**: a *registration block* and *registration number* within the district and village. This is what appears on title deeds.
+
+Ask Wire resolves either identity to the parcel's ID and boundary. The listing endpoints below exist to fill search forms step by step, so a user only ever picks from values that exist.
+
+This is the first step of the map-based search: **sheets** → [plans](/api-reference/endpoint/cy-plans) → [parcel blocks](/api-reference/endpoint/cy-parcel-blocks) → [find the parcel](/api-reference/endpoint/cy-find-by-parcel). It returns the sheet numbers that cover a village, or one quarter of it. The list can include `null` for parcels recorded without a sheet; skip those values.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `district_code` | string | Yes | District code, from [List Cyprus districts](/api-reference/endpoint/cy-districts). |
+| `village_code`  | string | Yes | Village code, from [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages). |
+| `quarter_code`  | string | No  | Quarter code, from [List Cyprus quarters](/api-reference/endpoint/cy-quarters), for municipalities divided into quarters. |
+
+Leaving out `district_code` or `village_code` returns `400` with `{"district_code": ["This field is required."], …}`.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/map/sheets/?district_code=1&village_code=13" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+{
+  "sheets": [
+    null,
+    "0"
+  ]
+}
+```
+
+| Field    | Type  | Description |
+| -------- | ----- | ----------- |
+| `sheets` | array | Sheet numbers (strings) covering the area, unordered. May contain `null`. |

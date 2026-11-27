@@ -1,0 +1,175 @@
+---
+title: "List your properties"
+description: "Page through the properties your organisation manages or has had valued."
+openapi: "GET /api/assets/"
+---
+
+## Overview
+
+Returns your organisation's *assets*: the properties it has added to Ask Wire, either to manage them as a portfolio or to have them valued. The API token decides the organisation, so you only ever see your own assets. Assets are separate from the public market *properties* in [List properties](/api-reference/endpoint/get). An asset is a property you hold or are assessing; a market property is an advert or auction someone else published.
+
+Each asset holds:
+
+- **What it is**: `property_type` (for example `Apartment`, `House`, `Plot`), `property_usage`, areas in square metres (`build_area`, `land_area`, `basement_area`, veranda areas), rooms, floors, construction and renovation years, amenities and condition.
+- **Where it is**: `address`, `latitude` and `longitude`, and its place in the hierarchy (`region`, `regional_unit` and `neighborhood` IDs, plus `municipality` and `municipal_unit` as `{id, name_en}` objects). These are geocoded from the address on create. In Cyprus, Land Registry identifiers (`registration_block`, `registration_number`, `parcel_id`) link it to the cadastre.
+- **Why it is here**: `purpose` is `property_management` for a portfolio property or `valuation` for one added to be valued. `portfolio` groups assets inside your organisation, and `client_id` / `client_name` identify the client the asset belongs to.
+- **What it is worth**: when Ask Wire values the asset, `marketability_report_id` points to the valuation (a *marketability report*), and `marketability_report_status` and `marketability_report_task_status` track its progress. `adjusted_price_sqm` is the valuation's adjusted price per square metre in euros. Download the report with [Export a marketability report](/api-reference/endpoint/marketability-export).
+- **Listing state**, if you also market it: `listing_type` (`sale`, `rent`, `sold`), `listing_status` and `price`.
+
+Use this endpoint to sync your portfolio into another system, to find assets whose valuation is ready, or to count your holdings by country, purpose or type.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+| Parameter       | Type    | Values | Description |
+| --------------- | ------- | ------ | ----------- |
+| `page`          | integer |        | Page number (1-based). |
+| `page_size`     | integer |        | Results per page. Verified up to `500`. |
+| `country`       | string  | `greece`, `cyprus` | Only assets in this country. |
+| `purpose`       | string  | `property_management`, `valuation` | Only portfolio assets, or only assets added for valuation. |
+| `property_type` | string  | `Apartment`, `House`, `Field`, `Plot`, `Warehouse`, `Shop`, `Office`, `Storage`, `Retail`, `Right to Build`, `Parking space`, `Other` | Only this property category. Case-sensitive. |
+| `listing_type`  | string  | `sale`, `rent`, `sold` | Only assets you market with this listing type. |
+
+Unknown parameters are ignored rather than rejected, so a misspelt filter returns every asset.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/assets/?country=cyprus&purpose=valuation&page_size=50" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+{
+  "count": 4001,
+  "next": "http://pandora.ask-wire.com/api/assets/?page=2&page_size=1",
+  "previous": null,
+  "results": [
+    {
+      "id": 2036065,
+      "ref_asset_id": null,
+      "municipality": {
+        "id": 2275,
+        "name_en": "Lakatameia, Lakatameia"
+      },
+      "municipal_unit": {
+        "id": 2607,
+        "name_en": "Agios Nikolaos"
+      },
+      "marketability_report_id": 10468,
+      "marketability_report_status": "draft",
+      "marketability_report_task_id": 10406,
+      "marketability_report_task_status": "not_started",
+      "adjusted_price_sqm": 1654.76315,
+      "marketability_report_task_approved_at": null,
+      "files": [],
+      "images": null,
+      "sub_assets": [],
+      "registration_codes": [],
+      "deleted": false,
+      "notes": null,
+      "created_at": "2026-11-26T23:22:11.456900Z",
+      "modified_at": "2026-11-26T23:22:11.456916Z",
+      "listing_type": "sale",
+      "title": null,
+      "url": null,
+      "source": null,
+      "eauction_code": null,
+      "reference_id": null,
+      "price": null,
+      "sales_price": null,
+      "auction_status": null,
+      "auction_kind": null,
+      "auction_notice_date": null,
+      "auction_conduct_date": null,
+      "address": "Agios Nikolaos, Dimos Lakatameias, Cyprus",
+      "country": "cyprus",
+      "client_id": "cln-XXXXXXXXX",
+      "created_by": "00000000-0000-0000-0000-000000000000",
+      "district": null,
+      "zone_name": null,
+      "latitude": 35.10687907333745,
+      "longitude": 33.30698273485986,
+      "property_type": "Apartment",
+      "property_usage": null,
+      "portfolio": null,
+      "build_area": 108.0,
+      "basement_area": null,
+      "land_area": null,
+      "covered_veranda_area": null,
+      "uncovered_veranda_area": null,
+      "construction_year": 2006,
+      "renovated": null,
+      "renovation_year": null,
+      "price_per_sqm": null,
+      "building_floor_count": null,
+      "floor_number": 1,
+      "parking_space": null,
+      "has_parking_space": null,
+      "storage_space": null,
+      "garden": null,
+      "heating_type": null,
+      "cooling_type": null,
+      "number_of_bedrooms": null,
+      "number_of_bathrooms": null,
+      "swimming_pool": null,
+      "condition": null,
+      "energy_class": null,
+      "view": null,
+      "right_of_ownership": null,
+      "description": null,
+      "seller": null,
+      "listing_status": null,
+      "marketability_report_reference": null,
+      "owner": null,
+      "auction": false,
+      "road_access": true,
+      "client_name": null,
+      "share_on_sale": null,
+      "overview": null,
+      "coverage_ratio": null,
+      "building_coefficient": null,
+      "map_url": null,
+      "registration_number": null,
+      "registration_block": null,
+      "parcel_id": "pcl-LadoQZCMf",
+      "purpose": "valuation",
+      "_tmp_neighborhood": null,
+      "region": 2139,
+      "regional_unit": null,
+      "neighborhood": null
+    }
+  ]
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of results across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The records on this page. |
+
+### Asset object
+
+Each item in `results` has the same shape as the asset returned by [Create a property](/api-reference/endpoint/create) and [Update a property](/api-reference/endpoint/update). See [Update a property](/api-reference/endpoint/update#response-fields) for every field.

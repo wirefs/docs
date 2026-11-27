@@ -6,9 +6,13 @@ openapi: "POST /api/assets/"
 
 ## Overview
 
-Creates a new property record from manually entered data, for example when adding a property that doesn't come from an automated source feed. Supporting documents can be attached in the same request.
+Creates a new *asset*: a property that your organisation owns, manages, values or markets. Assets are private to your organisation (the API token decides which organisation a new asset belongs to) and are separate from the public market *properties* returned by [List properties](/api-reference/endpoint/get).
 
-Send the request as `multipart/form-data` so that files can be included alongside the property fields.
+Use this endpoint to bring a property into Ask Wire: a building in a managed portfolio (`purpose` = `property_management`), or a property you want a valuation for (`purpose` = `valuation`). Once it exists you can read it with [Get one of your properties](/api-reference/endpoint/assets-get), change it with [Update a property](/api-reference/endpoint/update) and remove it with [Delete a property](/api-reference/endpoint/delete). If Ask Wire produces a valuation for the asset, its ID appears as `marketability_report_id`, and you can download it with [Export a marketability report](/api-reference/endpoint/marketability-export).
+
+The minimum useful asset is an `address` plus a `property_type`. From the address Ask Wire geocodes the coordinates and fills in the place hierarchy (region, regional unit, municipality, municipal unit, neighbourhood), so you don't need to look those up first.
+
+Send the request as `multipart/form-data`. JSON bodies are rejected with `415 Unsupported media type "application/json"`. Multipart also lets you attach supporting documents in the same request.
 
 <Note>
   Location fields are auto-derived server-side from `address` — a verified
@@ -48,9 +52,18 @@ Send the request as `multipart/form-data` so that files can be included alongsid
 | `reference_id` | string | Source system reference ID.                                |
 | `notes`        | string | Free-text internal notes.                                 |
 
+<Warning>
+  `ref_asset_id` is currently ignored. Verified live on 27 November 2026: a
+  create or update that sends `ref_asset_id` (as form data or JSON) returns
+  `201`/`200`, but the stored value stays `null`. Keep your own mapping from
+  your reference to the Ask Wire `id` until this is fixed.
+</Warning>
+
 <Note>
-  Always send `purpose` as the fixed value `"property_management"` on
-  create. It isn't a field you vary per request.
+  `purpose` records why the asset exists: `property_management` for a
+  property in a managed portfolio, `valuation` for one added to be valued.
+  Send `property_management` unless you are adding a property for valuation.
+  It can't be changed after creation.
 </Note>
 
 ---
@@ -214,7 +227,7 @@ Returns `201 Created` with the full created asset record — same shape as [Upda
   "auction_conduct_date": null,
   "address": "Docs Test Street 1, Athens, Greece",
   "country": "greece",
-  "client_id": "cln-ixSNPPuSA",
+  "client_id": "cln-XXXXXXXXX",
   "district": null,
   "zone_name": null,
   "latitude": 37.9838096,

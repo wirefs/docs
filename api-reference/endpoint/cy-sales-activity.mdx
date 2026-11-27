@@ -1,0 +1,132 @@
+---
+title: "Cyprus sales activity"
+description: "Sales statistics for a Cypriot district, village or quarter: counts, volume, median price, quartiles, trends and price bands."
+openapi: "GET /core/sales-activity/"
+---
+
+## Overview
+
+Summarises the Cypriot property sales market for an area and period. The figures come from sales recorded with the Department of Lands and Surveys, meaning completed sales, not asking prices. They answer "how active is this market, and what do things sell for?":
+
+- **Activity**: how many sales there were (`number_of_sales`) and their total value (`sales_volume`), overall and per year.
+- **Price level**: the median sale price and the interquartile range (`q1`–`q3`, the middle half of sales).
+- **Trend**: the median and quartiles year by year in `market_activity`.
+- **Mix**: how many sales fell into each price band, and the most recent individual sales (`latest_sales`) with type, month, price and area.
+
+Choose the area by code (`district_code`, plus `village_code` for one community, from [List Cyprus districts](/api-reference/endpoint/cy-districts) and [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages)) or by name (`district_name`, `village_name`, `quarter_name`). Limit the period with `cleansed_at_after` and `cleansed_at_before` (the date Ask Wire processed each sale record), and the segment with `asset_kind`. With no filters you get the whole island.
+
+For Greece, use [Greece sales activity](/api-reference/endpoint/greece-sales-activity). The two have nearly the same shape. Here `latest_sales` uses `type`, `date` and `area`.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+All optional.
+
+| Parameter            | Type   | Description |
+| -------------------- | ------ | ----------- |
+| `district_code`      | string | Only sales in this district. |
+| `village_code`       | string | Only sales in this village or municipality (use with `district_code`). |
+| `district_name`      | string | District by name, for example `Lefkosia`. |
+| `village_name`       | string | Village or municipality by name. |
+| `quarter_name`       | string | Quarter by name. |
+| `cleansed_at_after`  | string | Only sale records Ask Wire processed on or after this date (`YYYY-MM-DD`). |
+| `cleansed_at_before` | string | Only sale records Ask Wire processed on or before this date (`YYYY-MM-DD`). |
+| `asset_kind`         | string | Only this kind of property, for example `apartment`. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/sales-activity/?district_code=1&village_code=13" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+{
+  "sales_per_year": [
+    {
+      "year": 2025,
+      "sales_volume": 32
+    },
+    {
+      "year": 2026,
+      "sales_volume": 332
+    }
+  ],
+  "market_activity": [
+    {
+      "year": 2025,
+      "sales_volume": 6770350.0,
+      "median": 155000.0,
+      "q1": 97250.0,
+      "q3": 286250.0
+    },
+    {
+      "year": 2026,
+      "sales_volume": 69321428.0,
+      "median": 130000.0,
+      "q1": 103750.0,
+      "q3": 190000.0
+    }
+  ],
+  "sales_volume": 76091778.0,
+  "number_of_sales": 364,
+  "median_price": 131000.0,
+  "q1": 103000.0,
+  "q3": 195250.0,
+  "latest_sales": [
+    {
+      "type": "House",
+      "date": "Oct-26",
+      "price": 240000.0,
+      "area": 131.0
+    },
+    {
+      "type": "Apartment",
+      "date": "Oct-26",
+      "price": 138000.0,
+      "area": null
+    }
+  ],
+  "price_per_bucket": {
+    "0-150k": 231,
+    "150-300k": 86,
+    "300-500k": 34,
+    "500k-1M": 11,
+    ">1M": 2
+  },
+  "typical_range": {
+    "q1": 103000.0,
+    "q3": 195250.0
+  }
+}
+```
+
+| Field              | Type    | Description |
+| ------------------ | ------- | ----------- |
+| `number_of_sales`  | integer | Number of recorded sales in the area and period. |
+| `sales_volume`     | number  | Total value of those sales, in euros. |
+| `median_price`     | number  | Median sale price, in euros. |
+| `q1`, `q3`         | number  | 25th and 75th percentile sale prices, in euros: the middle half of the market lies between them. |
+| `typical_range`    | object  | The same `q1` and `q3`, grouped for display as the "typical price range". |
+| `sales_per_year`   | array   | One entry per year: `year` and `sales_volume`. **Here `sales_volume` is the number of sales that year, not their value.** |
+| `market_activity`  | array   | One entry per year: `year`, `sales_volume` (total value in euros), `median`, `q1` and `q3`. Use it to chart price trends. |
+| `price_per_bucket` | object  | Number of sales in each price band: `0-150k`, `150-300k`, `300-500k`, `500k-1M`, `>1M` (euros). |
+| `latest_sales`     | array   | Most recent sales: `type` (for example `Apartment`), `date` (month, as `Mon-YY`), `price` (euros) and `area` (m², or `null`). |

@@ -6,7 +6,9 @@ openapi: "DELETE /api/assets/{assetId}/"
 
 ## Overview
 
-Permanently deletes a property record by its Ask Wire `id`. This is a hard delete — a subsequent `GET` on the same ID returns `404` with `{"detail": "No Asset matches the given query."}`. This cannot be undone.
+Removes one of your organisation's *assets* (properties you manage or value) by its Ask Wire `id`. Use it when a property leaves your portfolio or was added by mistake. Public market *properties* can't be deleted through the API.
+
+Verified live on 27 November 2026: deleting returns `200` with a confirmation message, and the asset no longer appears afterwards. This is a hard delete — a subsequent `GET` on the same ID returns `404` with `{"detail": "No Asset matches the given query."}`. This cannot be undone.
 
 ---
 ### Headers

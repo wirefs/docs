@@ -1,0 +1,119 @@
+---
+title: "List sellers"
+description: "The agencies, banks, servicers and private sellers behind market listings and foreclosures."
+openapi: "GET /api/sellers/"
+---
+
+## Overview
+
+A *seller* is whoever publishes a property on the market: a real estate agency, a developer, a bank or loan servicer auctioning foreclosed property (for example doValue Greece), or a private owner. Every public market property in [List properties](/api-reference/endpoint/get) links to its seller, so this endpoint is the directory behind those links. It holds over 7,600 sellers.
+
+Each seller records:
+
+- **Who it is**: `name`, a cleaned `display_name`, `company_name`, `kind` (for example `Agency`), and contact details (`address`, `email`, `phone`, `website`) when the source publishes them.
+- **Where it came from**: `source` is the portal Ask Wire found the seller on (for example `spitogatos`), and `external_id` is the seller's ID on that portal, prefixed with a short source code (for example `spg:2985`).
+- **How Ask Wire treats it**: `is_public` marks sellers shown publicly. `sync_enabled` and `sync_to_portfolio_management` are Ask Wire's internal flags for collecting the seller's listings and for linking them to a client's portfolio. `client_id` links a seller to an Ask Wire client account. `administrative_division` is the seller's home area, when known.
+
+Use it to resolve a seller ID from a property into a name and contact details, to find a particular agency's ID and then list its stock with `seller` on [List properties](/api-reference/endpoint/get), or to build a directory of active agencies.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+| Parameter      | Type    | Description |
+| -------------- | ------- | ----------- |
+| `page`, `page_size` | integer | Pagination. |
+| `ids`          | array   | Only these seller IDs (comma-separated). |
+| `name`, `display_name`, `company_name` | string | Exact name match. |
+| `kind`         | string  | Seller type, for example `Agency`. |
+| `source`       | string  | Portal the seller was found on, for example `spitogatos`. |
+| `external_id`  | string  | The seller's ID on its source portal. |
+| `is_public`    | boolean | Only public (or non-public) sellers. |
+| `sync_enabled` | boolean | Filter on the internal collection flag. |
+| `client_id`    | string  | Only sellers linked to this Ask Wire client. |
+| `administrative_division` | integer | Only sellers in this division. |
+| `address`, `email`, `phone`, `website`, `registration` | string | Exact match on contact or registration details. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/sellers/?kind=Agency&page_size=50" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+{
+  "count": 7626,
+  "next": "http://pandora.ask-wire.com/api/sellers/?page=2&page_size=1",
+  "previous": null,
+  "results": [
+    {
+      "id": 159,
+      "created_at": "2023-08-03T07:20:00.549548Z",
+      "modified_at": "2023-08-03T07:20:00.588858Z",
+      "name": "Κωνσταντινίδης Real Estate",
+      "kind": "Agency",
+      "source": "spitogatos",
+      "address": "Γλυφάδα",
+      "email": null,
+      "phone": null,
+      "website": null,
+      "sync_enabled": true,
+      "sync_to_portfolio_management": false,
+      "company_name": null,
+      "client_id": null,
+      "external_id": "spg:2985",
+      "registration": null,
+      "display_name": "Κωνσταντινίδης Real Estate",
+      "is_public": true,
+      "administrative_division": null
+    }
+  ]
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of results across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The records on this page. |
+
+### Seller object
+
+| Field          | Type            | Description |
+| -------------- | --------------- | ----------- |
+| `id`           | integer         | Ask Wire seller ID, as referenced by properties. |
+| `name`         | string          | Name as published by the source. |
+| `display_name` | string          | Name to show to people. |
+| `company_name` | string \| null | Registered company name, if known. |
+| `kind`         | string          | Seller type, for example `Agency`. |
+| `source`       | string          | Portal the seller was collected from. |
+| `external_id`  | string \| null | The seller's ID on that portal, prefixed with a source code. |
+| `address`, `email`, `phone`, `website` | string \| null | Contact details, when published. |
+| `registration` | string \| null | Professional registration number, when known. |
+| `is_public`    | boolean         | Whether the seller is shown publicly. |
+| `sync_enabled` | boolean         | Internal flag: whether the seller's listings are being collected. |
+| `sync_to_portfolio_management` | boolean | Internal flag: whether its listings are linked to a client's portfolio. |
+| `client_id`    | string \| null | Linked Ask Wire client account. |
+| `administrative_division` | integer \| null | Home area of the seller. |
+| `created_at`, `modified_at` | datetime | Record timestamps. |

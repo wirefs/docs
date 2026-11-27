@@ -6,9 +6,9 @@ openapi: "PATCH /api/assets/{id}/"
 
 ## Overview
 
-Partially updates a property record by its Ask Wire `id`. Only the fields included in the request body are changed; omitted fields are left as-is.
+Partially updates one of your organisation's *assets* (properties you manage or value) by its Ask Wire `id`. Only the fields in the request body change, and omitted fields keep their values. Use it to keep an asset in step with your own system: correct its address or coordinates, record a renovation, change the asking price, or fill in cadastral identifiers.
 
-Send the request as `application/json`. To attach or replace supporting documents, use the asset files endpoints instead of this one.
+The body can be `application/json` or `multipart/form-data`. Both were verified live. An `id` that doesn't exist returns `404 {"detail": "No Asset matches the given query."}`.
 
 <Warning>
   `notes` must be valid HTML (e.g. `<p>your text</p>`), not plain text.
@@ -56,6 +56,13 @@ Accepts the same fields as [Create a property](/api-reference/endpoint/create) (
 | `ref_asset_id` | string | Your own external reference ID for this property.         |
 | `reference_id` | string | Source system reference ID.                                |
 | `notes`        | string | Free-text internal notes.                                 |
+
+<Warning>
+  `ref_asset_id` is currently ignored. Verified live on 27 November 2026: a
+  create or update that sends `ref_asset_id` (as form data or JSON) returns
+  `201`/`200`, but the stored value stays `null`. Keep your own mapping from
+  your reference to the Ask Wire `id` until this is fixed.
+</Warning>
 
 <Note>
   `purpose` is not accepted on this endpoint — it's set on create and
@@ -214,7 +221,7 @@ Returns the full, updated asset record. Verified against a live response — fie
   "auction_conduct_date": null,
   "address": "Melenikou Konstantinou Street 29, 546 35 Thessaloniki, Greece",
   "country": "greece",
-  "client_id": "cln-ixSNPPuSA",
+  "client_id": "cln-XXXXXXXXX",
   "district": null,
   "zone_name": null,
   "latitude": 40.6339461,
@@ -253,7 +260,7 @@ Returns the full, updated asset record. Verified against a live response — fie
   "owner": null,
   "auction": false,
   "road_access": false,
-  "client_name": "Georgios Xydias",
+  "client_name": "Example Client",
   "share_on_sale": null,
   "overview": null,
   "coverage_ratio": null,
@@ -274,7 +281,7 @@ Returns the full, updated asset record. Verified against a live response — fie
 | Field                              | Type          | Description                                                                 |
 | ----------------------------------- | ------------- | ----------------------------------------------------------------------------- |
 | `id`                                | integer       | Ask Wire asset ID.                                                          |
-| `ref_asset_id` / `reference_id`     | string        | Your external reference ID(s) for this asset.                              |
+| `ref_asset_id` / `reference_id`     | string \| null | External reference IDs. `ref_asset_id` is currently not stored (see warning above). |
 | `municipality`, `municipal_unit`    | object \| null | `{ id, name_en }`. Read-only — derived from `address` (or from `region`/`regional_unit`/`neighborhood` if set); not a field you can send directly. |
 | `region`, `regional_unit`, `neighborhood` | integer \| null | Geographic hierarchy IDs. Writable — see Location fields above.        |
 | `sub_assets`                        | array         | Related sub-assets, managed via a separate endpoint, not this one.       |
@@ -283,7 +290,7 @@ Returns the full, updated asset record. Verified against a live response — fie
 | `files`                             | array         | Attached documents. Managed via the asset files endpoints, not this one.   |
 | `registration_codes`                | array         | Array of `{ code, country }` objects.                                     |
 | `deleted`                           | boolean       | Soft-delete flag.                                                          |
-| `notes`                             | string \| null | Internal notes. See warning above — cannot currently be set via PATCH.    |
+| `notes`                             | string \| null | Internal notes, as HTML. Settable via PATCH when the value is valid HTML. |
 | `created_at`, `modified_at`         | datetime      | Record timestamps.                                                          |
 | `listing_type`                      | string \| null | e.g. `sale`.                                                                |
 | `title`, `url`, `images`, `source`, `eauction_code` | string \| null | Metadata, mostly populated for auction/source-linked assets.       |

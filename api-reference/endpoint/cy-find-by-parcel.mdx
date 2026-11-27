@@ -1,0 +1,70 @@
+---
+title: "Find a parcel by sheet, plan and number"
+description: "Locate a Cypriot plot from its cadastral map reference."
+openapi: "GET /core/cadastral-search/by-parcel/"
+---
+
+## Overview
+
+Every plot of land in Cyprus has two official identities in the Department of Lands and Surveys:
+
+- **On the cadastral map**: a *sheet* (a large map tile), a *plan* (a more detailed map inside the sheet), sometimes a *parcel block*, and the *parcel number*. This is what appears on survey plans and the online cadastral map.
+- **In the Land Registry**: a *registration block* and *registration number* within the district and village. This is what appears on title deeds.
+
+Ask Wire resolves either identity to the parcel's ID and boundary. The listing endpoints below exist to fill search forms step by step, so a user only ever picks from values that exist.
+
+This is the last step of the map-based search: given a parcel's map reference (sheet, plan, parcel block if the plan has blocks, and parcel number), it returns the parcel's Ask Wire ID and boundary. Use it when you have a survey plan or a map reference, for example from a property's documents, and want to show the plot on a map or measure it.
+
+If you have the title-deed reference instead (registration block and number), use [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration). Both return the same parcel ID. In the verified example below, sheet 21, plan 1013V01, block 1, parcel 2 in Aglantzia is the same plot as registration block 1, number 2.
+
+A reference that matches no parcel returns `404 {"detail": "Parcel not found."}`.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+| Parameter       | Type   | Required | Description |
+| --------------- | ------ | -------- | ----------- |
+| `sheet`         | string | Yes | Sheet number, from [List cadastral sheets](/api-reference/endpoint/cy-sheets). |
+| `plan`          | string | Yes | Plan identifier, from [List cadastral plans](/api-reference/endpoint/cy-plans). |
+| `parcel_block`  | string | No  | Parcel block, from [List parcel blocks](/api-reference/endpoint/cy-parcel-blocks), when the plan is divided into blocks. |
+| `parcel_number` | string | Yes | The parcel (plot) number. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/cadastral-search/by-parcel/?sheet=21&plan=1013V01&parcel_block=1&parcel_number=2" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 27 November 2026 (lists shortened to two items, geometries elided):
+
+```json
+{
+  "id": "pcl-EqKzL6pMM",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": "…"
+  }
+}
+```
+
+| Field         | Type   | Description |
+| ------------- | ------ | ----------- |
+| `id`          | string | Ask Wire parcel ID (`pcl-…`). |
+| `geometry`    | object | The parcel's boundary as a GeoJSON polygon, `[longitude, latitude]` (some coordinates carry a third, zero elevation value). |
