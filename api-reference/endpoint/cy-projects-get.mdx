@@ -1,0 +1,215 @@
+---
+title: "Get a Cyprus project"
+description: "One new-build development in Cyprus with its full profile: place, documents, estimates, sea distance and sales count."
+openapi: "GET /core/projects/{id}/"
+---
+
+## Overview
+
+Returns one *project*: a new-build development in Cyprus that Ask Wire's research team tracks (see [List Cyprus projects](/api-reference/endpoint/cy-projects-list) for how projects are built). The detail adds what the list leaves out:
+
+- **Place**: `district`, `village` and `quarter` as objects with IDs, codes and names, instead of bare codes. Open the place with [Get a Cyprus village or municipality](/api-reference/endpoint/cy-village) or [Get a Cyprus quarter](/api-reference/endpoint/cy-quarter) using its `id`.
+- **Plans and size**: `year_announced`, `estimated_completion_year`, `estimated_units`, `estimated_build_area` and `estimated_buildable_area`.
+- **Sales**: `number_of_sales`, the number of sale transactions Ask Wire counts for the project, and `median_sold_value_sqm`, the median achieved price per m².
+- **Setting**: `distance_to_sea`, `drive_time_to_sea` and `distance_to_blue_flag_beach`.
+- **Selling points**: `facilities_text`, `amenities_text` and `remarks`, as free text.
+- **Files**: `documents`, with links to brochures, floor plans, specifications, photos and 3D models.
+- **Workflow**: `processing_status`, the stage of Ask Wire's research on the project.
+
+The detail does **not** include the unit-based totals of the list (`units_sold`, `total_sold_value`, `median_sold_value`, the asking-price figures) or the bare `district_code` and `village_code`. Read those from the list with `ids=<id>`.
+
+`number_of_sales` is stored with the project, while the list's `units_sold` counts units matched to a sale on each request. They can differ: in the example below, Ikaria Park has `number_of_sales` 21 while the list reports `units_sold` 20.
+
+### Which projects you see
+
+The same access list as [List Cyprus projects](/api-reference/endpoint/cy-projects-list#which-projects-you-see) applies. A project that doesn't exist and a project outside your access list both return `404 {"detail": "No Project matches the given query."}`.
+
+---
+
+## When to use it
+
+- "Tell me about this development." Show its developer, place, status, documents and selling points.
+- "How far is it from the sea?" Read `distance_to_sea` and `distance_to_blue_flag_beach`.
+- "Is there a brochure?" Read `documents` with `document_type` `brochure`.
+- "What does it sell for per m²?" Read `median_sold_value_sqm`.
+
+Use something else when:
+
+- You need the units, their asking prices and the sale matched to each: [List units of a Cyprus project](/api-reference/endpoint/cy-project-units).
+- You need the sale records: [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search) with `project_id=<id>`.
+- You don't know the project ID yet: [List Cyprus projects](/api-reference/endpoint/cy-projects-list).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Project ID, for example `83` (Ikaria Park, Pafos). From [List Cyprus projects](/api-reference/endpoint/cy-projects-list), or `project_id` on [Get a Cyprus property transaction](/api-reference/endpoint/cy-transactions-get). |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/projects/83/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026:
+
+```json
+{
+  "id": 83,
+  "project_developer": {
+    "id": 10,
+    "name": "AGG LUXURY HOMES"
+  },
+  "documents": [],
+  "district": {
+    "id": "dst-GY9t5mFJL",
+    "code": "6",
+    "name_en": "Pafos",
+    "name_gr": "Πάφος"
+  },
+  "village": {
+    "id": "vlg-Scvi83Qws",
+    "code": "0",
+    "name_en": "Pafos",
+    "name_gr": "Πάφος",
+    "district_code": "6",
+    "urban_degree": 2
+  },
+  "quarter": {
+    "id": "qrt-UEtG4poRa",
+    "code": "4",
+    "name_en": "Kato Pafos",
+    "name_gr": "Κάτω Πάφος",
+    "district_code": "6",
+    "village_code": "0"
+  },
+  "median_sold_value_sqm": 5839.049999999999,
+  "kind": "Residential",
+  "sub_kind": "Apartments",
+  "name": "Ikaria Park",
+  "url": null,
+  "year_announced": null,
+  "estimated_completion_year": 2026,
+  "estimated_build_area": null,
+  "estimated_units": 12,
+  "total_units": 23,
+  "number_of_sales": 21,
+  "construction_status": "Under Construction",
+  "category": "Elegance",
+  "latitude": "34.759866",
+  "longitude": "32.419094",
+  "distance_to_sea": 554.0,
+  "drive_time_to_sea": 3,
+  "distance_to_blue_flag_beach": 563.0,
+  "remarks": null,
+  "facilities_text": "Semi-Solid parquet, High Ceilings, VRV, Underfloor heating",
+  "amenities_text": null,
+  "is_sold_out": false,
+  "sale_status": "Active",
+  "collection_status": "Units Collected",
+  "processing_status": "Completed",
+  "estimated_buildable_area": "1194.0000",
+  "project_architect": null,
+  "facilities": [2, 8, 10, 14],
+  "amenities": []
+}
+```
+
+### Project object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Ask Wire project ID. |
+| `name` | string \| null | Project name as marketed. |
+| `url` | string \| null | Web page of the project or its developer. |
+| `kind` | string \| null | Broad use, for example `Residential` or `Commercial`. Free text. |
+| `sub_kind` | string \| null | Building type, for example `Apartments` or `Houses`. Free text. |
+| `category` | string \| null | Ask Wire's market-segment label: `Elegance`, `Comfort`, `Smart` or `Other`. |
+| `project_developer` | object \| null | The developer: `id` (integer) and `name` (string). |
+| `project_architect` | integer \| null | Internal ID of the architect. No endpoint resolves it. |
+| `district` | object \| null | See [Place objects](#place-objects). |
+| `village` | object \| null | See [Place objects](#place-objects). |
+| `quarter` | object \| null | See [Place objects](#place-objects). `null` outside municipalities divided into quarters. |
+| `latitude`, `longitude` | string \| null | Location in WGS84 decimal degrees, as strings with six decimals. |
+| `construction_status` | string \| null | `Planning`, `Under Construction`, `Completed`, `Off Plan` or `Cancelled`. |
+| `sale_status` | string \| null | `Active`, `Sold Out` or `n/a`. |
+| `is_sold_out` | boolean | Whether every unit is sold. |
+| `collection_status` | string \| null | How far Ask Wire's research has got, for example `Identified`, `Announced`, `Project Details` or `Units Collected`. Free text. |
+| `processing_status` | string | Stage of Ask Wire's research workflow: `Not Started`, `Identification – Desktop`, `Identification – Site Visit`, `Ready for Enrichment`, `Not Identified`, `Enrichment – In Progress`, `Completed` or `Not Enriched`. |
+| `year_announced` | integer \| null | Year the project was announced. |
+| `estimated_completion_year` | integer \| null | Expected completion year. |
+| `estimated_units` | integer \| null | Estimated number of units. It can differ from `total_units`. |
+| `total_units` | integer \| null | Number of units, when known. |
+| `estimated_build_area` | integer \| null | Estimated total build area, in m². |
+| `estimated_buildable_area` | string \| null | Estimated buildable area of the site, in m², as a decimal string. |
+| `number_of_sales` | integer \| null | Number of sale transactions Ask Wire counts for the project. |
+| `median_sold_value_sqm` | number \| null | Median price per m² of the sales matched to the project's units, in euros. Unrounded. |
+| `distance_to_sea` | number \| null | Distance to the nearest sea point, in metres. |
+| `drive_time_to_sea` | integer \| null | Driving time to the nearest sea point. The unit is not confirmed; values look like minutes. |
+| `distance_to_blue_flag_beach` | number \| null | Distance to the nearest Blue Flag beach, in metres. |
+| `facilities_text` | string \| null | Facilities of the units as free text, for example underfloor heating or high ceilings. |
+| `amenities_text` | string \| null | Shared amenities as free text, for example a pool or gym. |
+| `facilities`, `amenities` | integer array | IDs of the facilities and amenities Ask Wire tagged. No endpoint resolves them; read the `_text` fields for the names. |
+| `remarks` | string \| null | Research notes. |
+| `documents` | array | Files attached to the project. See [Document object](#document-object). Empty when none. |
+
+### Place objects
+
+`district`:
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | string | District ID (`dst-…`). |
+| `code` | string | District code, for example `6` for Pafos. |
+| `name_en`, `name_gr` | string | English and Greek names. |
+
+`village` has the same fields plus `district_code` (string) and `urban_degree` (integer, `1` urban to `3` rural). Its `id` (`vlg-…`) opens [Get a Cyprus village or municipality](/api-reference/endpoint/cy-village).
+
+`quarter` has the same fields as `district` plus `district_code` and `village_code`. Its `id` (`qrt-…`) opens [Get a Cyprus quarter](/api-reference/endpoint/cy-quarter).
+
+### Document object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Document ID. |
+| `document_type` | string \| null | `brochure`, `plans-units` (floor plans), `specifications`, `photo`, `model_3d` or `other`. |
+| `url` | string \| null | Public link to the file. |
+| `created_at` | datetime | When Ask Wire added the document. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403` | The token is missing, invalid or revoked. | `{"detail": "Invalid API token"}` |
+| `403` | Your account lacks the projects permission. | `{"detail": "Don't have permission"}` |
+| `404` | No project has this ID, or it's outside your access list. | `{"detail": "No Project matches the given query."}` |
+
+---
+
+## Related endpoints
+
+- [List Cyprus projects](/api-reference/endpoint/cy-projects-list): find projects and read the unit-based sales totals.
+- [List units of a Cyprus project](/api-reference/endpoint/cy-project-units): the project's units.
+- [List Cyprus project developers](/api-reference/endpoint/cy-project-developers): every developer you can filter by.
+- [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search): the project's recorded sales with `project_id`.
+- [Get a Cyprus village or municipality](/api-reference/endpoint/cy-village) and [Get a Cyprus quarter](/api-reference/endpoint/cy-quarter): the project's area, with census figures.

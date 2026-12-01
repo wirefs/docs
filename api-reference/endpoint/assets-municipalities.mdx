@@ -1,0 +1,108 @@
+---
+title: "Count your properties by municipality"
+description: "Every municipality where your organisation has properties, with how many it has in each, largest first."
+openapi: "GET /api/assets/distinct-municipalities/"
+---
+
+## Overview
+
+Returns one row per municipality where your organisation has at least one *asset* (a property it manages or has had valued), with the number of assets there. Rows are sorted by that number, largest first. The order of municipalities with equal counts isn't fixed.
+
+- **Which assets count**: every asset of your organisation that hasn't been deleted, in both Greece and Cyprus. Assets aren't restricted further by the access level of the token's user.
+- **Names**: `municipality_name_en` is the English name. Greek municipalities read like `Athens`. Cypriot names have two parts separated by a comma, like `Lefkosia, Lefkosia` or `Lefkosia, Agios Dometios`.
+- **Assets without a municipality**: they form one extra row with `municipality_id` and `municipality_name_en` set to `null` and `occurrences` set to `0`. That row always reports `0`, however many such assets there are, so the `occurrences` of the other rows add up to the number of assets that have a municipality.
+
+The IDs are Ask Wire's municipality IDs, the same as `municipality.id` on your assets and in [List municipalities](/api-reference/endpoint/municipalities). Pass them as `municipality_ids` to [List your properties in compact form](/api-reference/endpoint/assets-slim) or [List your properties](/api-reference/endpoint/assets-list) to fetch the assets themselves.
+
+---
+
+## When to use it
+
+- Build a municipality filter for your portfolio that only offers places where you hold property.
+- See where your portfolio is concentrated, for example the five municipalities with the most assets.
+- Find the municipality IDs to filter assets with `municipality_ids`.
+
+Use another endpoint when:
+
+- You need counts by country, property type or valuation status: filter [List your properties in compact form](/api-reference/endpoint/assets-slim) and read `count` with `page_size=1`.
+- You need the assets in a municipality: [List your properties in compact form](/api-reference/endpoint/assets-slim) with `municipality_ids`.
+- You need every municipality, not only yours: [List municipalities](/api-reference/endpoint/municipalities).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Query parameters
+
+None. The endpoint ignores any query parameter, including `country`, `page` and `page_size`. It always returns every row in one plain JSON array, without pagination.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/assets/distinct-municipalities/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (list shortened from 324 rows to the first three and the `null` row):
+
+```json
+[
+  {
+    "municipality_id": 112,
+    "municipality_name_en": "Athens",
+    "occurrences": 469
+  },
+  {
+    "municipality_id": 355,
+    "municipality_name_en": "Rhodes",
+    "occurrences": 326
+  },
+  {
+    "municipality_id": 262,
+    "municipality_name_en": "Larissa",
+    "occurrences": 240
+  },
+  {
+    "municipality_id": null,
+    "municipality_name_en": null,
+    "occurrences": 0
+  }
+]
+```
+
+### Municipality count object
+
+| Field                  | Type            | Description |
+| ---------------------- | --------------- | ----------- |
+| `municipality_id`      | integer \| null | Ask Wire municipality ID, or `null` for the row of assets without a municipality. |
+| `municipality_name_en` | string \| null  | English name of the municipality, or `null` for that row. |
+| `occurrences`          | integer         | Number of your assets in this municipality. Always `0` on the `null` row. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403`  | No `Api-Token` header. | `{"detail": "Invalid authorization header"}` |
+| `403`  | The token is unknown, revoked or expired, or its user is inactive. | `{"detail": "Invalid API token"}` |
+
+---
+
+## Related endpoints
+
+- [List your properties in compact form](/api-reference/endpoint/assets-slim): the assets themselves, filtered by `municipality_ids`.
+- [List your properties](/api-reference/endpoint/assets-list): the same assets with every field.
+- [List municipalities](/api-reference/endpoint/municipalities): every municipality in Greece and Cyprus, with its place in the hierarchy.

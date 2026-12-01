@@ -1,0 +1,218 @@
+---
+title: "List Cyprus projects"
+description: "New-build developments in Cyprus with their developer, location, status and sales figures."
+openapi: "GET /core/projects/"
+---
+
+## Overview
+
+A *project* is a new-build development in Cyprus: an apartment block, a group of houses, an office building or a mixed scheme. Ask Wire's research team tracks each one from announcement to sell-out. It records the developer, the location, the construction stage and the individual *units* (apartments, houses or offices) from developers' brochures and price lists. It then matches units to sales recorded with the Land Registry, which gives the sales figures below.
+
+Each project in the list holds:
+
+- **What it is**: `name`, `kind` (for example `Residential` or `Commercial`), `sub_kind` (for example `Apartments`, `Houses`, `Apartments & Houses`, `Offices`) and `category`, Ask Wire's market-segment label (`Elegance`, `Comfort`, `Smart` or `Other`).
+- **Where it is**: `latitude` and `longitude`, plus `district_code` and `village_code`. Resolve the codes with [List Cyprus districts](/api-reference/endpoint/cy-districts) and [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages).
+- **Who builds it**: `project_developer`, with the developer's `id` and `name`.
+- **Where it stands**: `construction_status`, `sale_status`, `is_sold_out`, and `collection_status` (how far Ask Wire's research has got).
+- **How it sells**: `total_units`, plus figures that Ask Wire computes on every request from the project's units. `units_sold` counts units matched to a recorded sale. `total_sold_value`, `median_sold_value` and `median_sold_value_sqm` summarise those sales. `total_asking_value`, `median_asking_value` and `median_asking_value_sqm` summarise the developer's asking prices.
+
+### Which projects you see
+
+Projects have their own access list, separate from the district licence that governs transactions and listings. Ask Wire sets it for your subscription in one of three ways:
+
+- a list of projects you follow,
+- every project in chosen districts, or
+- every project in chosen villages.
+
+Your token sees exactly the projects its user's subscription allows. An account with no project access list sees an empty list. Your contract's districts and any per-user district limits do not apply to projects. Your account also needs the projects permission; without it you get `403`.
+
+### Pagination and order
+
+The response is paginated: `{ count, next, previous, results }`, 10 projects per page by default and at most 300. Send `page=all` to get every match as a plain JSON array instead. The list has no sort parameter and no guaranteed order, so consecutive pages can overlap or miss projects. When you need a complete set, use `page=all` with filters.
+
+You can't filter by place. To find projects in an area, get the list and keep the records whose `district_code` and `village_code` match.
+
+---
+
+## When to use it
+
+- "Which new developments is this developer building?" Filter with `developer_ids`.
+- "Which projects are under construction or off-plan?" Filter with `construction_statuses`.
+- "Which projects have three-bedroom units?" Use `min_bedrooms=3&max_bedrooms=3`.
+- "Which projects recorded a sale since January?" Use `min_transaction_cleansed_date=2026-01-01`.
+- Build a map or a table of new-build supply with sell-through (`units_sold` against `total_units`) and achieved prices per m².
+
+Use something else when:
+
+- You need one project's full profile (documents, sea distance, number of sales): [Get a Cyprus project](/api-reference/endpoint/cy-projects-get).
+- You need the units themselves, with asking prices and matched sales: [List units of a Cyprus project](/api-reference/endpoint/cy-project-units).
+- You need developer IDs for `developer_ids`: [List Cyprus project developers](/api-reference/endpoint/cy-project-developers).
+- You need resale market prices rather than new builds: [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search) or [Cyprus sales activity](/api-reference/endpoint/cy-sales-activity).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+All optional. Filters combine with AND. Comma-separated lists match any of their values. Unknown parameters are ignored, so a misspelt filter returns every project.
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `page` | integer or `all` | `1`, `2`, … or `all` | Page number (1-based). `all` switches pagination off and returns a plain array. |
+| `page_size` | integer | `1`–`300` | Projects per page. Default `10`. |
+| `ids` | integer list | `2040,8123` | Only these project IDs. |
+| `names` | string list | `abraj,residence` | Keeps projects whose name contains any of the terms, case-insensitively. Up to 100 terms. |
+| `developer_ids` | integer list | `5,9` | Only projects by these developers, from [List Cyprus project developers](/api-reference/endpoint/cy-project-developers). |
+| `developer_names` | string list | `ABRAJ DEVELOPMENTS` | Only projects by developers with exactly these names. Case-sensitive. Prefer `developer_ids`, because a name containing a comma can't be matched. |
+| `kind` | string | `Residential`, `Commercial` | Exact, case-sensitive match on `kind`. |
+| `sub_kinds` | string list | `Apartments,Houses` | Exact, case-sensitive match on `sub_kind`. |
+| `category` | string | `Elegance`, `Comfort`, `Smart`, `Other` | Only this segment. Other values return `400`. |
+| `construction_statuses` | string list | `Planning`, `Under Construction`, `Completed`, `Off Plan`, `Cancelled` | Only these stages. Exact and case-sensitive; other values match nothing. |
+| `is_sold_out` | boolean | `true`, `false` | Only sold-out projects, or only projects with units left. |
+| `min_bedrooms`, `max_bedrooms` | integer | `3` | Keeps projects that have at least one unit in the bedroom range. When you send both, the same unit must satisfy both. |
+| `min_transaction_cleansed_date`, `max_transaction_cleansed_date` | date | `YYYY-MM-DD` | Keeps projects that have at least one unit whose matched sale is dated in the range, inclusive. When you send both, the same unit's sale must satisfy both. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/projects/?construction_statuses=Under%20Construction&developer_ids=5&page_size=50" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (`page_size=2`):
+
+```json
+{
+  "count": 4069,
+  "next": "http://pandora.ask-wire.com/core/projects/?page=2&page_size=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 2040,
+      "name": "PHOENIX RESIDENCES",
+      "latitude": "34.959651",
+      "longitude": "33.640017",
+      "project_developer": {
+        "id": 190,
+        "name": "Right Home Developers"
+      },
+      "construction_status": null,
+      "kind": "Residential",
+      "sub_kind": "Apartments",
+      "category": null,
+      "total_units": 8,
+      "units_sold": 8,
+      "total_sold_value": 1324500.0,
+      "median_sold_value": 163500.0,
+      "median_sold_value_sqm": 2596.0,
+      "total_asking_value": 0,
+      "median_asking_value": null,
+      "median_asking_value_sqm": null,
+      "village_code": "11",
+      "district_code": "4",
+      "is_sold_out": false,
+      "sale_status": "Active",
+      "collection_status": "Units Collected"
+    },
+    {
+      "id": 8123,
+      "name": "FC240- THEATRO COURT 2",
+      "latitude": "35.166036",
+      "longitude": "33.387339",
+      "project_developer": {
+        "id": 153,
+        "name": "Nelaza Ltd"
+      },
+      "construction_status": null,
+      "kind": "Residential",
+      "sub_kind": "Apartments",
+      "category": "Smart",
+      "total_units": 10,
+      "units_sold": 2,
+      "total_sold_value": 319000.0,
+      "median_sold_value": 159500.0,
+      "median_sold_value_sqm": 2347.0,
+      "total_asking_value": 0,
+      "median_asking_value": null,
+      "median_asking_value_sqm": null,
+      "village_code": "0",
+      "district_code": "1",
+      "is_sold_out": false,
+      "sale_status": "Active",
+      "collection_status": "Units Collected"
+    }
+  ]
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of matching projects across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The projects on this page. |
+
+With `page=all` the response is the `results` array alone.
+
+### Project object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Ask Wire project ID. Use it with [Get a Cyprus project](/api-reference/endpoint/cy-projects-get) and [List units of a Cyprus project](/api-reference/endpoint/cy-project-units). |
+| `name` | string \| null | Project name as marketed, often in capitals. |
+| `latitude`, `longitude` | string \| null | Location in WGS84 decimal degrees, as strings with six decimals. |
+| `project_developer` | object \| null | The developer: `id` (integer) and `name` (string). `null` when unknown. |
+| `kind` | string \| null | Broad use, for example `Residential` or `Commercial`. Free text. |
+| `sub_kind` | string \| null | Building type, for example `Apartments`, `Houses`, `Apartments & Houses` or `Offices`. Free text. |
+| `category` | string \| null | Ask Wire's market-segment label: `Elegance`, `Comfort`, `Smart` or `Other`. |
+| `construction_status` | string \| null | `Planning`, `Under Construction`, `Completed`, `Off Plan` or `Cancelled`. |
+| `sale_status` | string \| null | `Active` (units still on sale), `Sold Out`, or `n/a`. |
+| `is_sold_out` | boolean | Whether every unit is sold. It normally agrees with `sale_status`, but the two are stored separately and can disagree. |
+| `collection_status` | string \| null | How far Ask Wire's research has got, for example `Identified`, `Announced`, `Project Details` or `Units Collected`. Free text. |
+| `total_units` | integer \| null | Number of units in the project, when known. |
+| `units_sold` | integer | Number of the project's units matched to a recorded sale. It can be above `0` when `total_units` is `null`. |
+| `total_sold_value` | number | Sum of the matched sale prices, in euros. `0` when no unit is matched. |
+| `median_sold_value` | number \| null | Median matched sale price, in euros. |
+| `median_sold_value_sqm` | number \| null | Median price per m² of the matched sales, in euros. |
+| `total_asking_value` | number | Sum of the units' asking prices, in euros. `0` when no unit has one. |
+| `median_asking_value` | number \| null | Median unit asking price, in euros. |
+| `median_asking_value_sqm` | number \| null | Median of asking price divided by build area, over units that have both, in euros per m². |
+| `district_code` | string \| null | District code, as in [List Cyprus districts](/api-reference/endpoint/cy-districts). |
+| `village_code` | string \| null | Village or municipality code inside the district, as in [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages). Village codes repeat across districts, so always read it together with `district_code`. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400` | A filter value is invalid, for example an unknown `category` or a malformed date. | `{"category": ["Select a valid choice. Luxury is not one of the available choices."]}` |
+| `403` | The token is missing, invalid or revoked. | `{"detail": "Invalid API token"}` |
+| `403` | Your account lacks the projects permission. | `{"detail": "Don't have permission"}` |
+| `404` | `page` is past the last page. | `{"detail": "Invalid page."}` |
+
+---
+
+## Related endpoints
+
+- [Get a Cyprus project](/api-reference/endpoint/cy-projects-get): one project's full profile.
+- [List units of a Cyprus project](/api-reference/endpoint/cy-project-units): its apartments and houses, with asking prices and matched sales.
+- [List Cyprus project developers](/api-reference/endpoint/cy-project-developers): developer IDs for `developer_ids`.
+- [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search): the recorded sales, filterable by `project_id`.
+- [List Cyprus districts](/api-reference/endpoint/cy-districts) and [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages): resolve `district_code` and `village_code`.

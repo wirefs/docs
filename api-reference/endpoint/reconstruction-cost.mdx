@@ -1,0 +1,133 @@
+---
+title: "Estimate reconstruction cost"
+description: "What it would cost to rebuild a Greek home from scratch, new and depreciated for age, from its postcode, type and floor area."
+openapi: "GET /api/reconstruction-cost/"
+---
+
+## Overview
+
+Estimates the *reconstruction cost* of a residential building in Greece: what it would cost to build it again today. This is the figure behind an insurance sum insured or a cost-approach valuation. It is not the property's market value.
+
+The response holds:
+
+- **`as_new`**: the cost of building it new, in euros.
+- **`as_is`**: the same cost depreciated for the building's age, in euros. It is returned only when you send `construction_year`.
+
+### How the cost is calculated
+
+1. Ask Wire takes the first two digits of `postal_code`. This prefix identifies a broad area of Greece (for example `10` for central Athens, `54` for Thessaloniki).
+2. It looks up the construction cost per m² for that prefix and `property_type` in its own cost table, maintained by Ask Wire's data team. No external service is called.
+3. `as_new` = `build_area` × cost per m², rounded to the cent.
+4. If you send `construction_year`, `as_is` = `as_new` × an age depreciation factor, rounded to the cent:
+   - Built before 1986: the factor is fixed at `0.30`.
+   - Built in 1986 or later: the factor is `1 − age / 70`, where `age` is the current calendar year minus `construction_year`. A building finished this year keeps its full value. One built 35 years ago keeps half.
+
+For example, on 1 December 2026 the prefix `10` cost `2,100` €/m² for an apartment, `2,500` for a maisonette and `3,000` for a house. Prefix `54` cost `1,800` €/m² for an apartment. A 100 m² apartment in `10563` built in 2000 is 26 years old: `as_new` is `210,000` and `as_is` is `210,000 × (1 − 26/70) = 132,000`.
+
+The factor changes on 1 January each year as buildings age. There is a step at 1986. In 2026 a 1985 building keeps `0.30` of its cost, while a 1986 building keeps about `0.43`.
+
+The result depends only on the inputs and the cost table. It is the same for every caller and isn't tied to your organisation's data.
+
+<Warning>
+  Use Greek postcodes only. A Cypriot postcode also passes validation, but it
+  is matched against the Greek area with the same first two digits. Nicosia
+  `1065` would be priced as central Athens (`10`).
+</Warning>
+
+---
+
+## When to use it
+
+- "What would it cost to rebuild this apartment?" Read `as_new`.
+- "What is the depreciated replacement cost of this 1995 house?" Send `construction_year=1995` and read `as_is`.
+- "Is the sum insured on this property adequate?" Compare it with `as_new`.
+- Cross-check a market valuation against building cost.
+
+To fill the inputs for one of your assets, read it with [Get one of your properties](/api-reference/endpoint/assets-get). Use its `build_area` and `construction_year`. Map its `property_type` to lower case: `Apartment` → `apartment`, `House` → `house`. Take the postcode from the asset's address, or from `formatted_address` in [Geocode an address](/api-reference/endpoint/geocode-address).
+
+Use something else when:
+
+- You want what the property would sell for: use Ask Wire's valuations, [Get a marketability report](/api-reference/endpoint/marketability-reports-get), or recorded prices in [Greece sales activity](/api-reference/endpoint/greece-sales-activity).
+- You want the tax authority's objective value: [Get GIS layer data for a point](/api-reference/endpoint/gis-layers) with `layer=apaa`.
+- The property is not an apartment, maisonette or house (for example a plot, shop or office): there is no cost for it.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Query parameters
+
+| Parameter           | Type    | Required | Values/format | Description |
+| ------------------- | ------- | -------- | ------------- | ----------- |
+| `postal_code`       | string  | Yes      | Digits only, at least 2, for example `10563` | Greek postcode. Only the first two digits are used. Remove the space Greek postcodes are often written with (`105 63` → `10563`), or the request returns `400`. A two-digit prefix such as `10` also works. |
+| `property_type`     | string  | Yes      | `apartment`, `maisonette`, `house` | Building type. Lower case. `Apartment` returns `400`. |
+| `build_area`        | number  | Yes      | Greater than `0` | Floor area to rebuild, in m². Decimals are allowed. |
+| `construction_year` | integer | No       | A year, not in the future | Year the building was completed. When sent, the response adds `as_is`. Without it, only `as_new` is returned. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/reconstruction-cost/?postal_code=10563&property_type=apartment&build_area=100&construction_year=2000" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026:
+
+```json
+{
+  "reconstruction_cost": {
+    "as_new": 210000.0,
+    "as_is": 132000.0
+  }
+}
+```
+
+Without `construction_year`, the same request returns `{"reconstruction_cost": {"as_new": 210000.0}}`.
+
+### Response object
+
+| Field                 | Type   | Description |
+| --------------------- | ------ | ----------- |
+| `reconstruction_cost` | object | The estimate. See below. |
+
+### Reconstruction cost object
+
+| Field    | Type   | Description |
+| -------- | ------ | ----------- |
+| `as_new` | number | Cost to rebuild the building new, in euros, rounded to 2 decimals. Always present. |
+| `as_is`  | number | `as_new` depreciated for the building's age, in euros, rounded to 2 decimals. Present only when you sent `construction_year`. Never more than `as_new`. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400`  | One or more inputs are invalid. Each problem is listed under its parameter. | `{"postal_code": ["postal_code must be numeric and contain at least two digits."], "property_type": ["\"villa\" is not a valid choice."], "build_area": ["build_area must be greater than 0."], "construction_year": ["construction_year cannot be in the future."]}` |
+| `400`  | A required parameter is missing. | `{"build_area": ["This field is required."]}` |
+| `400`  | `build_area` or `construction_year` is not a number. | `{"build_area": ["A valid number is required."]}` or `{"construction_year": ["A valid integer is required."]}` |
+| `403`  | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403`  | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `422`  | The cost table has no entry for the postcode prefix and property type. | `{"error": "No reconstruction cost found for postal code prefix '00' and property type 'apartment'"}` |
+
+---
+
+## Related endpoints
+
+- [Geocode an address](/api-reference/endpoint/geocode-address): find the postcode for an address.
+- [Get one of your properties](/api-reference/endpoint/assets-get): `build_area`, `construction_year` and `property_type` of an asset.
+- [Get a marketability report](/api-reference/endpoint/marketability-reports-get): Ask Wire's market valuation of an asset.
+- [Get GIS layer data for a point](/api-reference/endpoint/gis-layers): the objective tax value of the zone.
+- [Get map layer data for a point](/api-reference/endpoint/layer-properties): zoning and natural-hazard data for the property.

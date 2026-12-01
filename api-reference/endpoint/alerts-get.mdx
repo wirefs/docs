@@ -1,0 +1,199 @@
+---
+title: "Get an alert"
+description: "One of your saved searches or new-listing alerts, with its search criteria, run schedule and last-run summary."
+openapi: "GET /api/alerts/{id}/"
+---
+
+## Overview
+
+Returns one *alert*: a saved market search that Ask Wire re-runs on a schedule to find properties that came onto the market since the last run. The record is the same as one item of [List alerts](/api-reference/endpoint/alerts-list):
+
+- **What it is**: `id`, `name`, `alert_type` (`alert` for a new-listing alert, `saved_search` for a saved search), `status` (`active` or `inactive`) and free-text `description`.
+- **What it looks for**: `country` (the market) and `filters` (the search criteria, documented field by field in [Filters object](#filters-object)).
+- **Where it was set up**: `location`, `latitude` and `longitude`, for display.
+- **When it runs and what it last found**: `frequency`, `next_run_at`, `last_run_at`, `last_run_result_count` and `ids` (Greek property IDs found by the last run).
+- **How the user is told**: `email_notification`, `email_recipient`, `red_notification` and `whatsapp_notification`.
+
+### How an alert runs
+
+- **What it searches.** `country` picks the market. A `greece` alert searches Ask Wire's Greek property records: portal listings and foreclosures, the records behind [List properties](/api-reference/endpoint/get). Unlike that endpoint, it doesn't check whether a property is public, live or a duplicate. A `cyprus` alert searches live Cypriot listings, the same data as [Search Cyprus listings](/api-reference/endpoint/cy-listings-search). Only `filters` decides what matches: `location`, `latitude`, `longitude` and `description` are for display.
+- **What counts as new.** Each run looks for properties that Ask Wire first recorded on or after the day of the previous run (`last_run_at`). The first run happens right after the alert is created and looks back 7 days. For Greece, "first recorded" means when the property entered Ask Wire. For Cyprus, it means when the listing was first seen, and only listings still live count. The window starts at midnight UTC of that day, so a listing recorded on the day of the previous run can appear again.
+- **When it runs.** Once a day (around 05:00 UTC in recent runs), Ask Wire runs every `active`, non-deleted alert whose `next_run_at` falls on that UTC day. After a run, `next_run_at` moves on by 1 day (`daily`), 7 days (`weekly`) or 28 days (`monthly`). Any edit in the app resets `next_run_at` to one period after the edit. The job only picks alerts due on that exact day, so an alert whose `next_run_at` is already in the past has missed its run and doesn't run again until someone edits it.
+- **What a run produces.** Every run updates `last_run_at`, `last_run_result_count` and `ids`. A run that finds at least one property also stores the matches as a *run result*, which [List an alert's latest results](/api-reference/endpoint/alerts-results) returns, and sends an email about it to `email_recipient`. A run that finds nothing stores no result, so the results endpoint keeps showing the last run that found something.
+
+### Scoping and links
+
+Alerts belong to a user, not to the organisation. You can only read alerts of the user the token was issued to. A colleague's alert, a deleted alert and an unknown ID all return `404`.
+
+- `ids` are property IDs for [Retrieve a property](/api-reference/endpoint/get-by-id).
+- Pass the same `id` to [List an alert's latest results](/api-reference/endpoint/alerts-results) to get the properties the alert found.
+
+This endpoint is read-only for API tokens. Updating (`PUT`) or deleting (`DELETE`) an alert with an `Api-Token` returns `403 {"detail": "API tokens can only read this resource."}`.
+
+---
+
+## When to use it
+
+- Read an alert's criteria to explain to a user what it watches.
+- Check whether an alert is still running: `status`, `next_run_at` and `last_run_at`.
+- Check whether its last run found anything (`last_run_result_count`) before you fetch the listings.
+
+Use another endpoint when:
+
+- You don't know the alert ID: [List alerts](/api-reference/endpoint/alerts-list).
+- You want the properties the alert found: [List an alert's latest results](/api-reference/endpoint/alerts-results).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Alert ID, from `id` in [List alerts](/api-reference/endpoint/alerts-list). |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/alerts/9/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (user data anonymised):
+
+```json
+{
+  "id": 9,
+  "ids": [
+    165913,
+    204735,
+    64656,
+    258536,
+    219045,
+    221436,
+    90154,
+    206114
+  ],
+  "created_at": "2024-11-19T06:56:41.375290Z",
+  "modified_at": "2025-01-31T05:01:26.933658Z",
+  "frequency": "daily",
+  "alert_type": "alert",
+  "status": "active",
+  "subscription_id": "sub-XXXXXXXXX",
+  "user_id": "00000000-0000-0000-0000-000000000000",
+  "next_run_at": "2025-02-01T05:01:26.933403Z",
+  "last_run_at": "2025-01-31T05:01:26.933392Z",
+  "last_run_result_count": 8,
+  "filters": {
+    "kinds": "sale",
+    "max_price": 200000,
+    "min_price": 0,
+    "max_latitude": "38.092469472299705",
+    "min_latitude": "37.912965127700296",
+    "max_land_area": 300,
+    "max_longitude": "23.8562161051401",
+    "min_land_area": 0,
+    "min_longitude": "23.628413494859902",
+    "property_type": "all",
+    "max_build_area": 100,
+    "min_build_area": 0,
+    "max_construction_year": 2024,
+    "min_construction_year": 1960,
+    "max_number_of_bedrooms": 2,
+    "min_number_of_bedrooms": 0
+  },
+  "name": "Test",
+  "latitude": null,
+  "longitude": null,
+  "description": "Test",
+  "red_notification": false,
+  "email_notification": true,
+  "email_recipient": "user@example.com",
+  "whatsapp_notification": false,
+  "location": "Kypseli, Athens, Greece",
+  "country": "greece",
+  "deleted": false
+}
+```
+
+### Alert object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Alert ID. |
+| `name` | string | Name the user gave the alert. |
+| `alert_type` | string | `alert`: a new-listing alert, which counts against your plan's alert allowance while it is active. `saved_search`: a saved search, which doesn't. Both run the same way. |
+| `status` | string | `active` or `inactive`. Only active alerts run. |
+| `country` | string | `greece` or `cyprus`: the market the alert searches. |
+| `filters` | object | The search criteria. See [Filters object](#filters-object). |
+| `location` | string \| null | Label of the area searched, for example `Glyfada, Greece` or `Area drawn on the map`. Display only. |
+| `latitude`, `longitude` | number \| null | Map centre the alert was created at, WGS84. Display only. |
+| `description` | string \| null | Free text. When the user drew the area on a map, the Ask Wire app stores the drawing here as `aw-area:` followed by JSON, with `polygons` in `[longitude, latitude]` order. Matching uses the bounding box in `filters`, not this drawing. |
+| `frequency` | string | `daily`, `weekly` or `monthly`: the alert runs every 1, 7 or 28 days. |
+| `next_run_at` | datetime \| null | When the next run is due. A date in the past means the alert missed its run and won't run until edited. See [How an alert runs](#how-an-alert-runs). |
+| `last_run_at` | datetime \| null | When the alert last ran. The next run looks for properties recorded on or after this day. |
+| `last_run_result_count` | integer \| null | Number of properties the last run found. `0` if it found none, `null` if it hasn't run yet. |
+| `ids` | array of integers | Greek alerts: Ask Wire property IDs of the properties the last run found, looked up now from their portal reference IDs. Unordered. Use them with [Retrieve a property](/api-reference/endpoint/get-by-id). They can differ from the `id` values in the run results, which were captured at run time. Always empty for Cyprus alerts, and empty after a run that found nothing. |
+| `email_notification` | boolean | The user's email preference. |
+| `email_recipient` | string \| null | Address that receives the results email. |
+| `red_notification` | boolean | In-app notification preference. |
+| `whatsapp_notification` | boolean | WhatsApp notification preference. |
+| `user_id` | string | UUID of the user who owns the alert: the user the token was issued to. |
+| `subscription_id` | string \| null | Subscription the alert was created under (`sub-…`). |
+| `deleted` | boolean | Always `false` here. |
+| `created_at` | datetime | When the alert was created. |
+| `modified_at` | datetime | When the alert was last edited. |
+
+### Filters object
+
+`filters` holds the criteria a run matches against. Every key is optional, and a missing key means no restriction. Numbers may be stored as numbers or as numeric strings. A numeric bound of `0` is treated as no bound. The bounds are inclusive, and a property with no value for that field is never excluded by it: an apartment with no `land_area` still passes a land-area range.
+
+| Key | Type | Description |
+| --- | ---- | ----------- |
+| `kinds` | string | Comma-separated listing kinds. Greece: `sale`, `rent` and `sold` match the property's `listing_type`, any other value (such as `foreclosure`, `open_market` or `reo`) matches its `source_type`, and the two groups combine with OR. Cyprus: `sale`, `rent`, `reo` or `foreclosure`. `all` anywhere in the list means any kind. |
+| `property_type` | string | Comma-separated property types, or `all` for any. Greece: exact, case-sensitive match on the property's `property_type`, which is capitalised (`Apartment`, `House`, `Plot`, `Field`, `Other`, …). A lowercase value such as `field` matches nothing. Cyprus: lowercase asset kinds (`apartment`, `house`, `plot`, `field`, `office`, `retail`, `warehouse`, `other`). |
+| `administrative_division_4` | string or integer | Greece only. Regional unit ID, from [List regional units](/api-reference/endpoint/regional-units). |
+| `administrative_division_5` | string or integer | Greece only. Municipality ID, from [List municipalities](/api-reference/endpoint/municipalities). |
+| `administrative_division_6` | string or integer | Greece only. Municipal unit ID, from [List municipal units](/api-reference/endpoint/municipal-units). An alert has at most one division. If several are present, the first of 4, 5, 6 applies. |
+| `min_latitude`, `max_latitude`, `min_longitude`, `max_longitude` | string | Bounding box in WGS84 decimal degrees, stored as strings. It applies only when all four are present, and in Greece it combines with any division. A Cyprus alert without a box matches every new Cypriot listing that passes the other filters. |
+| `min_price`, `max_price` | number | Price range in euros. For rentals, the asking rent. |
+| `min_build_area`, `max_build_area` | number | Built area range in m². |
+| `min_land_area`, `max_land_area` | number | Land area range in m². |
+| `min_construction_year`, `max_construction_year` | integer | Construction year range. |
+| `min_number_of_bedrooms`, `max_number_of_bedrooms` | integer | Bedroom range. |
+| `min_number_of_bathrooms`, `max_number_of_bathrooms` | integer | Bathroom range. Greece only: Cyprus alerts ignore it. |
+| `min_floor_number`, `max_floor_number` | integer | Floor range. Greece only: Cyprus alerts ignore it. |
+
+Other keys are ignored.
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403` | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `403` | You sent a `PUT` or `DELETE` with an API token. | `{"detail": "API tokens can only read this resource."}` |
+| `404` | No alert with this ID among your own, non-deleted alerts. | `{"detail": "No Alert matches the given query."}` |
+
+---
+
+## Related endpoints
+
+- [List alerts](/api-reference/endpoint/alerts-list): all your alerts.
+- [List an alert's latest results](/api-reference/endpoint/alerts-results): the properties this alert found.
+- [Retrieve a property](/api-reference/endpoint/get-by-id): the full record behind an ID in `ids`.

@@ -1,0 +1,285 @@
+---
+title: "List your properties in compact form"
+description: "A lighter list of your organisation's properties, with location, key attributes, the latest valuation's status and value per m², and Cyprus parcel outlines."
+openapi: "GET /api/assets/slim/"
+---
+
+## Overview
+
+Returns your organisation's *assets* (the properties it manages or has had valued), newest first, with 28 fields each instead of the full record. It accepts the same filters as [List your properties](/api-reference/endpoint/assets-list), so it is the quickest way to find, count and map assets and to track their valuations.
+
+Each asset holds:
+
+- **What and where it is**: `property_type`, `build_area` and `land_area` in m², `number_of_bedrooms`, `construction_year`, `latitude` and `longitude`, and `municipality` and `municipal_unit` as `{id, name_en}`.
+- **Your reference**: `reference_id` (also returned as `ref_asset_id`).
+- **Listing state**, if you market it: `listing_type`, `price` and `price_per_sqm`, plus `auction_status` and `auction_conduct_date` for auctioned property.
+- **Cyprus cadastre**: `registration_number`, `registration_block` and `parcel_geometry`, the outline of the Land Registry parcel the asset is linked to.
+- **Its latest valuation**: `marketability_report_id` and `marketability_report_status` for the newest *marketability report* (Ask Wire's valuation of the asset), `marketability_report_task_id`, `marketability_report_task_status` and `marketability_report_task_approved_at` for that report's review task, and `adjusted_price_sqm`, the valuation's estimated value per m² in euros.
+
+You see every asset of your organisation that hasn't been deleted. Unlike marketability reports, assets aren't restricted further by the access level of the token's user.
+
+`id` opens the full asset in [Get one of your properties](/api-reference/endpoint/assets-get). `marketability_report_id` opens the valuation in [Get a marketability report](/api-reference/endpoint/marketability-reports-get) and renders it with [Export a marketability report](/api-reference/endpoint/marketability-export).
+
+The response is compressed with gzip when your client sends `Accept-Encoding: gzip`.
+
+---
+
+## When to use it
+
+- Plot your portfolio on a map, including parcel outlines for Cypriot assets.
+- Find the assets whose valuation is ready: `marketability_report_status=completed`, or `marketability_report_task_status=approved` with an `marketability_report_task_approved_at_min` date.
+- Read the estimated value per m² of many assets at once, without loading each report.
+- Count assets matching a filter: read `count` with `page_size=1`.
+- Look up assets by your reference (`reference_id`), Cypriot registration details or parcel (`sheet`, `plan`, `parcel_number`).
+
+Use another endpoint when:
+
+- You need every attribute of an asset (amenities, files, images, sub-assets, client, notes): [List your properties](/api-reference/endpoint/assets-list) or [Get one of your properties](/api-reference/endpoint/assets-get).
+- You need the valuation itself (value, range, rent, yield, comparables): [Get a marketability report](/api-reference/endpoint/marketability-reports-get).
+- You need asset counts per municipality: [Count your properties by municipality](/api-reference/endpoint/assets-municipalities).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Query parameters
+
+All filters are optional and combine with AND. Results are always ordered by `created_at`, newest first. Unknown parameters are ignored, so a misspelt filter returns every asset. A filter value of the wrong type or outside its allowed values returns `400`.
+
+### Pagination
+
+| Parameter   | Type              | Values | Description |
+| ----------- | ----------------- | ------ | ----------- |
+| `page`      | integer or string | `1`, `2`, … or `all` | Page number, 1-based. Default `1`. `all` returns every matching asset as a plain JSON array, without the pagination wrapper. A page past the end returns `404`. |
+| `page_size` | integer           | `1` to `300` | Results per page. Default `10`. Larger values are capped at `300`, and a value that isn't a positive integer falls back to `10`. |
+
+### What and where
+
+| Parameter | Type | Values | Description |
+| --------- | ---- | ------ | ----------- |
+| `id` | integer | | Only the asset with this ID. |
+| `country` | string | `greece`, `cyprus` | Only assets in this country. Case-insensitive. |
+| `property_type` | string | `Apartment`, `House`, `Field`, `Plot`, `Warehouse`, `Shop`, `Office`, `Storage`, `Retail`, `Right to Build`, `Parking space`, `Other` | Only this property type. Case-insensitive. |
+| `purpose` | string | `property_management`, `valuation` | Only portfolio assets, or only assets added for valuation. Case-insensitive. |
+| `portfolio` | string | | Only assets in this portfolio. Case-insensitive exact match. |
+| `municipality_ids` | list of integers | for example `112,355` | Only assets in any of these municipalities (comma-separated IDs, as in [Count your properties by municipality](/api-reference/endpoint/assets-municipalities)). |
+| `region`, `regional_unit`, `municipality`, `municipal_unit`, `neighborhood` | integer | | Only assets in this place (one ID). An ID that doesn't exist returns `400`. |
+| `listing_type` | string | `sale`, `rent`, `sold` | Only assets you market with this listing type. |
+| `listing_status` | string | `active`, `inactive` | Only assets with this listing status. |
+
+### Size, age and price ranges
+
+Each pair is inclusive (`_min` is at least, `_max` is at most) and can be used alone.
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `build_area_min`, `build_area_max` | number | Built area in m². |
+| `land_area_min`, `land_area_max` | number | Plot area in m². |
+| `min_floor_number`, `max_floor_number` | integer | Floor (`0` is the ground floor). |
+| `min_bedrooms`, `max_bedrooms` | integer | Number of bedrooms. |
+| `min_construction_year`, `max_construction_year` | integer | Year of construction. |
+| `min_price`, `max_price` | number | Your listing price (`price`) in euros. Assets without a price never match. |
+| `renovated` | string | `true`, `false` or `null` (not recorded). Any other value is ignored. |
+
+### Valuation
+
+| Parameter | Type | Values | Description |
+| --------- | ---- | ------ | ----------- |
+| `marketability_report_status` | string | `created`, `draft`, `completed`, `discarded` | Only assets whose **newest** marketability report has this status. See [Report status](/api-reference/endpoint/marketability-reports-get#report-status). |
+| `marketability_report_task_status` | string | `not_started`, `in_progress`, `draft`, `ready_for_review`, `in_review`, `approved`, `on_hold`, `cancelled` | Only assets with **any** report whose review task has this status, not only the newest one. |
+| `marketability_report_task_approved_at_min`, `marketability_report_task_approved_at_max` | datetime | ISO 8601, for example `2026-11-01T00:00:00Z` | Only assets with any report whose review task was approved at or after (`_min`) or at or before (`_max`) this time. |
+| `marketability_report_id` | integer | | Only the asset this report belongs to. |
+| `marketability_report_task_id` | integer | | Only the asset whose report has this review task. |
+
+### References and cadastre
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `reference_id` | string | Only the asset with exactly this reference (case-sensitive). |
+| `registration_code` | string | Only assets with this registration code. Case-insensitive exact match. |
+| `registration_number` | string | Cyprus: assets whose Land Registry registration number contains this text (case-insensitive). |
+| `registration_block` | string | Cyprus: exact registration block. |
+| `parcel_id` | string | Cyprus: assets linked to this parcel, for example `pcl-LadoQZCMf`. |
+| `sheet`, `plan`, `parcel_number` | string | Cyprus: assets linked to a parcel whose sheet, plan or parcel number contains this text (case-insensitive). Short values match many parcels. |
+
+### Other asset fields
+
+Every other field of the full asset (see [Update a property](/api-reference/endpoint/update#response-fields)) also works as an exact-match filter, for example `source`, `auction=true`, `construction_year=2006`, `number_of_bathrooms=2` or `energy_class=B`. Text fields match case-sensitively.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/assets/slim/?page_size=3" \
+  -H "Api-Token: YOUR_API_TOKEN" \
+  --compressed
+```
+
+To list Cypriot assets whose newest valuation is final, add filters:
+
+```bash
+curl "https://pandora.ask-wire.com/api/assets/slim/?country=cyprus&marketability_report_status=completed&page_size=50" \
+  -H "Api-Token: YOUR_API_TOKEN" \
+  --compressed
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (results shortened to two items, geometries elided):
+
+```json
+{
+  "count": 4007,
+  "next": "http://pandora.ask-wire.com/api/assets/slim/?page=2&page_size=3",
+  "previous": null,
+  "results": [
+    {
+      "id": 2036317,
+      "latitude": 35.168665380000355,
+      "longitude": 33.3377321165499,
+      "listing_type": "sale",
+      "price_per_sqm": null,
+      "price": null,
+      "property_type": "Plot",
+      "build_area": null,
+      "land_area": 988.0,
+      "number_of_bedrooms": null,
+      "construction_year": null,
+      "auction_conduct_date": null,
+      "auction_status": null,
+      "municipality": {
+        "id": 2431,
+        "name_en": "Lefkosia, Agios Dometios"
+      },
+      "municipal_unit": {
+        "id": 2585,
+        "name_en": "Agios Georgios"
+      },
+      "marketability_report_id": 10513,
+      "marketability_report_status": "draft",
+      "marketability_report_task_id": 10451,
+      "marketability_report_task_status": "not_started",
+      "is_live": true,
+      "created_at": "2026-11-30T10:29:05.104342Z",
+      "registration_number": null,
+      "registration_block": null,
+      "adjusted_price_sqm": 742.634,
+      "marketability_report_task_approved_at": null,
+      "parcel_geometry": {
+        "type": "Polygon",
+        "coordinates": "…"
+      },
+      "ref_asset_id": null,
+      "reference_id": null
+    },
+    {
+      "id": 2036316,
+      "latitude": 35.162720267089654,
+      "longitude": 33.3601772047283,
+      "listing_type": "sale",
+      "price_per_sqm": null,
+      "price": null,
+      "property_type": "Plot",
+      "build_area": null,
+      "land_area": 2113.0,
+      "number_of_bedrooms": null,
+      "construction_year": null,
+      "auction_conduct_date": null,
+      "auction_status": null,
+      "municipality": {
+        "id": 2435,
+        "name_en": "Lefkosia, Lefkosia"
+      },
+      "municipal_unit": {
+        "id": 2587,
+        "name_en": "Agioi Omologites"
+      },
+      "marketability_report_id": 10512,
+      "marketability_report_status": "draft",
+      "marketability_report_task_id": 10450,
+      "marketability_report_task_status": "not_started",
+      "is_live": true,
+      "created_at": "2026-11-30T10:26:26.697341Z",
+      "registration_number": null,
+      "registration_block": null,
+      "adjusted_price_sqm": 1450.75,
+      "marketability_report_task_approved_at": null,
+      "parcel_geometry": {
+        "type": "Polygon",
+        "coordinates": "…"
+      },
+      "ref_asset_id": null,
+      "reference_id": null
+    }
+  ]
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of matching assets across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The assets on this page. |
+
+### Compact asset object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Ask Wire ID of the asset. |
+| `reference_id` | string \| null | Your own reference for the asset. |
+| `ref_asset_id` | string \| null | Same value as `reference_id`. |
+| `created_at` | datetime | When the asset was added (ISO 8601, UTC). |
+| `property_type` | string | `Apartment`, `House`, `Field`, `Plot`, `Warehouse`, `Shop`, `Office`, `Storage`, `Retail`, `Right to Build`, `Parking space` or `Other`. |
+| `build_area`, `land_area` | number \| null | Built area and plot area in m². |
+| `number_of_bedrooms` | integer \| null | Number of bedrooms. |
+| `construction_year` | integer \| null | Year of construction. |
+| `latitude`, `longitude` | number \| null | Location in WGS84 decimal degrees, geocoded from the address. |
+| `municipality`, `municipal_unit` | object \| null | `{id, name_en}` of the municipality and municipal unit. In Cyprus these are the municipality or community and the quarter. |
+| `listing_type` | string \| null | `sale`, `rent` or `sold` when you market the asset. |
+| `price` | string \| null | Your listing price in euros, as a decimal string with four decimals. Not a valuation. |
+| `price_per_sqm` | string \| null | Your listing price per m² in euros, as a decimal string. |
+| `auction_status` | string \| null | Status of the auction, for auctioned property. |
+| `auction_conduct_date` | date \| null | Date the auction is held (`YYYY-MM-DD`). |
+| `registration_number`, `registration_block` | string \| null | Cyprus Land Registry registration number and block. |
+| `parcel_geometry` | object \| null | GeoJSON geometry (usually a `Polygon`) of the Cyprus parcel linked through the asset's `parcel_id`. Each position is `[longitude, latitude, 0.0]`. `null` for Greek assets and assets without a parcel. |
+| `marketability_report_id` | integer \| null | ID of the asset's newest marketability report that hasn't been deleted, or `null` if it has none. |
+| `marketability_report_status` | string \| null | Status of that report: `created`, `draft`, `completed` or `discarded`. See [Report status](/api-reference/endpoint/marketability-reports-get#report-status). |
+| `marketability_report_task_id` | integer \| null | ID of that report's review task, or `null` without one. |
+| `marketability_report_task_status` | string \| null | Status of that review task: `not_started`, `in_progress`, `draft`, `ready_for_review`, `in_review`, `approved`, `on_hold` or `cancelled`. |
+| `marketability_report_task_approved_at` | datetime \| null | When the review task was approved, or `null` if it hasn't been. |
+| `adjusted_price_sqm` | number \| null | The newest report's estimated value per m² in euros (its similarity report's `adjusted_price_sqm`). `0` or `null` when the report has no usable comparables or no similarity report yet. |
+| `is_live` | boolean | Always `true`. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400` | A filter value has the wrong type or isn't allowed. | Field-level messages, for example `{"marketability_report_status": ["Select a valid choice. bogus is not one of the available choices."]}` or `{"floor_number": ["Enter a number."]}` |
+| `403` | No `Api-Token` header. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is unknown, revoked or expired, or its user is inactive. | `{"detail": "Invalid API token"}` |
+| `404` | `page` is past the last page. | `{"detail": "Invalid page."}` |
+
+---
+
+## Related endpoints
+
+- [List your properties](/api-reference/endpoint/assets-list): the same assets and filters, with every field.
+- [Get one of your properties](/api-reference/endpoint/assets-get): one asset in full.
+- [Count your properties by municipality](/api-reference/endpoint/assets-municipalities): municipality IDs for `municipality_ids`, with asset counts.
+- [Get a marketability report](/api-reference/endpoint/marketability-reports-get): the valuation behind `marketability_report_id`.
+- [List marketability reports](/api-reference/endpoint/marketability-reports-list): every valuation in full.
+- [Export a marketability report](/api-reference/endpoint/marketability-export): the valuation as a PDF or Word document.

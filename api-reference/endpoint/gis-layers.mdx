@@ -1,0 +1,224 @@
+---
+title: "Get GIS layer data for a point"
+description: "Raw attributes from a Greek GIS dataset at a coordinate: objective tax zone values, the cadastral parcel record, or regional crime statistics."
+openapi: "GET /api/gis/"
+---
+
+## Overview
+
+Looks up one Greek GIS dataset (a *layer*) at a coordinate and returns the attributes of the feature that contains the point. Ask Wire passes the dataset's attributes through unchanged, so field names keep the source's spelling (mostly upper case, some in Greek transliteration) and new fields can appear over time.
+
+Three layers are available:
+
+- **`apaa`: objective property values.** The tax zone that the Greek tax authority's objective-value system (ΑΠΑΑ, Αντικειμενικός Προσδιορισμός Αξίας Ακινήτων) assigns to the point. It gives the zone's code, its zone value in euros per m², the coefficients that apply, and links to the official tables. Greek property taxes use these values, so treat them as a tax reference, not a market price.
+- **`parcel`: the cadastral parcel.** The Hellenic Cadastre's record of the parcel that contains the point: its *KAEK* (the parcel's 12-digit cadastral code), main use, area and perimeter, and a link to the cadastre's page for the municipality.
+- **`crime`: crime statistics.** Yearly counts of recorded offences for the regional unit that contains the point. In Attica, several regional units are combined into one area.
+
+Data comes from Ask Wire's Greece GIS service, which holds these national datasets. Coverage is Greece only: a point outside Greece, or at sea, returns `404`. The answer doesn't depend on your organisation: every caller gets the same data. Ask Wire doesn't cache responses.
+
+The parcel's `KAEK` links to [Search a parcel by KAEK](/api-reference/endpoint/kaek-search) for its boundary, and to the `kaek` filter of [List Greek building permits](/api-reference/endpoint/building-permits-list).
+
+---
+
+## When to use it
+
+- "What is the objective value (τιμή ζώνης) at this address?" Use `layer=apaa` and read `CURRENTZONEVALUE`.
+- "What is the KAEK here, and what does the cadastre record the plot as?" Use `layer=parcel` and read `KAEK`, `DESCR`, `AREA`.
+- "How has crime changed in this area?" Use `layer=crime` and compare the yearly counts.
+
+Use something else when:
+
+- You only need the KAEK, or you want zoning, seismic, flood or wildfire data: [Get map layer data for a point](/api-reference/endpoint/layer-properties) returns small, typed answers. Note the layer name there is `parcels`, not `parcel`.
+- You have an address, not coordinates: [Geocode an address](/api-reference/endpoint/geocode-address) first. With `kaek=true` it also returns the KAEK.
+- You want market prices rather than tax values: [Greece sales activity](/api-reference/endpoint/greece-sales-activity) or [List Greek property transactions](/api-reference/endpoint/gr-transactions-list).
+- You want the outline of a parcel: [Search a parcel by KAEK](/api-reference/endpoint/kaek-search).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Query parameters
+
+| Parameter   | Type   | Required | Values/format | Description |
+| ----------- | ------ | -------- | ------------- | ----------- |
+| `layer`     | string | Yes      | `apaa`, `parcel`, `crime` | Dataset to query. Case-sensitive. |
+| `latitude`  | number | Yes      | WGS84 decimal degrees | Latitude of the point. |
+| `longitude` | number | Yes      | WGS84 decimal degrees | Longitude of the point. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/gis/?layer=apaa&latitude=37.9758324&longitude=23.7318556" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+The response is a single flat JSON object: the feature's attributes. Its fields depend on `layer`.
+
+### `apaa` layer
+
+Verified against a live response on 1 December 2026 for Ermou 15, Athens (long text shortened):
+
+```json
+{
+  "OBJECTID": 8958,
+  "ZONEREGISTRYID": 4962,
+  "ZONENAME": "ΙΔ",
+  "CURRENTZONEVALUE": 4500,
+  "ZONEDESCRIPTION": "Λ. ΑΜΑΛΙΑΣ - ΔΙΟΝ. ΑΡΕΟΠΑΓΙΤΟΥ - ΒΥΡΩΝΟΣ - … - Λ. ΑΜΑΛΙΑΣ",
+  "PERIFERIA": "ΑΤΤΙΚΗΣ",
+  "PERIFERIAKI_ENOTITA": "ΚΕΝΤΡΙΚΟΥ ΤΟΜΕΑ ΑΘΗΝΩΝ",
+  "DIMOS": "ΑΘΗΝΑΙΩΝ",
+  "DIMOTIKI_ENOTITA": "ΑΘΗΝΑΙΩΝ",
+  "DIMOTIKI_KOINOTITA": "ΑΘΗΝΑΙΩΝ (1ο ΔΗΜ ΔΙΑΜΕΡΙΣΜΑ)",
+  "OIKISMOS": "1ο ΑΘΗΝΑΙΩΝ",
+  "FEK_YEAR": "2007",
+  "URL_PINAKES": "https://www1.gsis.gr/gspp/dhpe/file_utils/fdownload?type=APAA&fname=PINAKES_2021/PINAKES_APAA_4947.pdf",
+  "SO_PINAKAS": "Α Ζώνη: 0,90 Β Ζώνη: 0,85 Γ Ζώνη: 0,80 <br>… <br>ΛΗ1, ΛΣΤ Ζώνες: 0,45",
+  "LAST_FEK_YEAR": 2021,
+  "VALID_FROM": 1640995200000,
+  "MAP_NAME": "ΙΔ-4500",
+  "URL_PINAKES_2": "https://www1.gsis.gr/gspp/dhpe/file_utils/fdownload?type=APAA&fname=Pinakas_anaforas_for_maps.pdf",
+  "URL_MAP_1": "https://www1.gsis.gr/gspp/dhpe/file_utils/fdownload?type=APAA&fname=1o_DIAMERISMA_ATHINAS_part1.jpg",
+  "URL_SE": "https://www1.gsis.gr/gspp/dhpe/file_utils/fdownload?type=APAA&fname=COMMERCIAL_COEFF/COMMERCIAL_COEFF_4947.pdf",
+  "MAX_TZ": 10200,
+  "MIN_TZ": 950,
+  "AVG_TZ": 2309,
+  "ZONE_COUNT": 145,
+  "SO_JSON": "{\"TYPE\":\"FIXED\",\"VALUE\":\"0,70\"}",
+  "PARADOSIAKOS": 0
+}
+```
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `ZONENAME` | string | Zone code within its area, in Greek letters (for example `ΙΔ`). |
+| `CURRENTZONEVALUE` | number | The zone value (τιμή ζώνης) currently in force, in euros per m². This is the base of the objective value of a property in the zone. |
+| `MAP_NAME` | string | Zone label as shown on the official maps: zone code and value. |
+| `ZONEDESCRIPTION` | string | The streets that bound the zone, in Greek. |
+| `PERIFERIA`, `PERIFERIAKI_ENOTITA`, `DIMOS`, `DIMOTIKI_ENOTITA`, `DIMOTIKI_KOINOTITA`, `OIKISMOS` | string | Region, regional unit, municipality, municipal unit, local community and settlement, in Greek capitals. |
+| `MAX_TZ`, `MIN_TZ`, `AVG_TZ` | number | Highest, lowest and average zone value, in euros per m², across the `ZONE_COUNT` zones the source groups with this one. Use them to see where the zone sits in its area. |
+| `ZONE_COUNT` | integer | Number of zones in that group. |
+| `SO_PINAKAS` | string | The plot coefficient (συντελεστής οικοπέδου) table for the area: which coefficient applies to which zones. Greek text with `<br>` line breaks and comma decimals. |
+| `SO_JSON` | string | The coefficient that applies to this zone, as a JSON-encoded string, for example `{"TYPE":"FIXED","VALUE":"0,70"}`. Parse it, and read `VALUE` with a comma decimal. |
+| `FEK_YEAR` | string | Year of the Government Gazette (ΦΕΚ) that first set the zone. |
+| `LAST_FEK_YEAR` | integer | Year of the latest Gazette that revised the values. |
+| `VALID_FROM` | integer | When the current values took effect, as Unix time in milliseconds (`1640995200000` is 1 January 2022). |
+| `URL_PINAKES` | string | PDF of the official value tables for the area, on the tax authority's site. |
+| `URL_PINAKES_2` | string | PDF of the reference table for the maps. |
+| `URL_MAP_1` | string | Image of the official zone map. |
+| `URL_SE` | string | PDF of the commercial coefficients (συντελεστές εμπορικότητας) for the area. |
+| `PARADOSIAKOS` | integer | `1` when the zone is a traditional settlement, `0` otherwise. |
+| `OBJECTID`, `ZONEREGISTRYID` | integer | IDs of the feature and of the zone in the source dataset. |
+
+### `parcel` layer
+
+Verified against a live response on 1 December 2026 for the same point:
+
+```json
+{
+  "OBJECTID": 1321182,
+  "KAEK": "050095844013",
+  "MAIN_USE": "3220",
+  "PERCENTAGE": 100,
+  "DESCR": "Τράπεζα – Γραφείο – Επιχείρηση",
+  "PROP_VERT": 0,
+  "PROP_HOR": 0,
+  "LINK": "https://www.ktimatologio.gr/ota/05009",
+  "AREA": 563.498990867838,
+  "PERIMETER": 104.6738280310239,
+  "Shape__Are": 909.05859375,
+  "Shape__Len": 133.0550154796348
+}
+```
+
+The parcel layer is assembled from several regional cadastral datasets, so the set of fields can differ between regions. `KAEK` is the field to rely on.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `KAEK` | string | The parcel's 12-digit cadastral code. Keep it as a string. |
+| `MAIN_USE` | string | The cadastre's code for the parcel's main use. |
+| `DESCR` | string | Description of the main use, in Greek (for example `Τράπεζα – Γραφείο – Επιχείρηση`, bank, office, business). |
+| `PERCENTAGE` | number | Percentage the cadastre records against `MAIN_USE`. |
+| `PROP_VERT`, `PROP_HOR` | integer | The cadastre's vertical and horizontal property indicators for the parcel (`0` in the example). |
+| `LINK` | string | The Hellenic Cadastre's page for the municipality. |
+| `AREA` | number | Parcel area in m². |
+| `PERIMETER` | number | Parcel perimeter in metres. |
+| `Shape__Are`, `Shape__Len` | number | Area and perimeter in the dataset's map projection. They are inflated at Greek latitudes (about 1.6 times for area), so use `AREA` and `PERIMETER`. |
+| `OBJECTID` | integer | Feature ID in the source dataset. |
+
+### `crime` layer
+
+Verified against a live response on 1 December 2026 for the same point (offence codes shortened to 3 of 9):
+
+```json
+{
+  "Region": "Attica",
+  "Region_Periphereia": "Attica",
+  "Regional_Unit_EL": "Κεντρικός, Βόρειος, Νότιος & Δυτικός Τομέας Αθηνών (συνδυασμός)",
+  "Regional_Unit_EN": "Central/North/South/West Athens (combined)",
+  "Mapping_Note": "combines 4 official Regional Units",
+  "GTB_2022": 77,
+  "GTB_2023": 117,
+  "GTB_2024": 107,
+  "GTB_2025": 123,
+  "GTB_TOTAL_2022_2025": 424,
+  "OB_2022": 7671,
+  "OB_2023": 6935,
+  "OB_2024": 7242,
+  "OB_2025": 5160,
+  "OB_TOTAL_2022_2025": 27008,
+  "OT_2022": 46917,
+  "OT_2023": 45098,
+  "OT_2024": 41661,
+  "OT_2025": 36952,
+  "OT_TOTAL_2022_2025": 170628
+}
+```
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `Region`, `Region_Periphereia` | string | The region (periphery) of the area, in English. |
+| `Regional_Unit_EN`, `Regional_Unit_EL` | string | The area the statistics cover, in English and Greek. Usually one regional unit. In Attica it can be several combined. |
+| `Mapping_Note` | string | Present when the area combines official regional units, explaining how. |
+| `<CODE>_<YEAR>` | integer | Number of recorded offences of one category in that calendar year. Years seen: 2022 to 2025. A new year column is added as data is released. |
+| `<CODE>_TOTAL_<FIRST>_<LAST>` | integer | Sum of that category over the years listed, for example `OB_TOTAL_2022_2025`. |
+
+Offence categories use the source's short codes. The live response has nine: `GTB`, `OGT`, `TBS`, `TMT`, `OB`, `OT`, `TPV`, `RBS` and `OR`. Ask Wire doesn't publish what each code stands for, so compare a code across years or areas rather than naming the offence. The counts cover a whole regional unit, not the street, so use them for area-level trends.
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400`  | A parameter is missing, not a number, or `layer` is not one of the three values. Each problem is listed. | `{"layer": ["\"floods\" is not a valid choice."], "latitude": ["A valid number is required."], "longitude": ["This field is required."]}` |
+| `403`  | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403`  | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `404`  | No feature of this layer contains the point (outside Greece, at sea, or a gap in the data). | `{"error": "No GIS data found for this location."}` |
+| `500`  | The GIS service is unreachable or returned an error. | `{"error": "Error connecting to GIS API"}` |
+
+For `layer=parcel` a missing parcel can also come back as `404 {"error": "No GIS data found for layer 'parcel' at (<latitude>, <longitude>)"}`.
+
+---
+
+## Related endpoints
+
+- [Get map layer data for a point](/api-reference/endpoint/layer-properties): KAEK, zoning, seismic, flood, wildfire and country for a point.
+- [Search a parcel by KAEK](/api-reference/endpoint/kaek-search): boundary and area of a parcel.
+- [Geocode an address](/api-reference/endpoint/geocode-address): coordinates (and KAEK) for an address.
+- [List nearby points of interest](/api-reference/endpoint/points-of-interest): amenities around the point.
+- [Estimate reconstruction cost](/api-reference/endpoint/reconstruction-cost): rebuild cost for a property.
+- [List Greek building permits](/api-reference/endpoint/building-permits-list): permits filtered by `kaek`.
+- [Greece sales activity](/api-reference/endpoint/greece-sales-activity): recorded market prices for an area.

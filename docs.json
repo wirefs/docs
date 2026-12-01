@@ -24,12 +24,43 @@
             "pages": [
               "api-reference/endpoint/assets-list",
               "api-reference/endpoint/assets-get",
+              "api-reference/endpoint/assets-slim",
+              "api-reference/endpoint/assets-municipalities",
               "api-reference/endpoint/create",
               "api-reference/endpoint/update",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/marketability-export"
+              "api-reference/endpoint/delete"
             ],
             "expanded": true
+          },
+          {
+            "group": "Valuations",
+            "pages": [
+              "api-reference/endpoint/valuation-orders-list",
+              "api-reference/endpoint/valuation-orders-get",
+              "api-reference/endpoint/marketability-reports-list",
+              "api-reference/endpoint/marketability-reports-get",
+              "api-reference/endpoint/marketability-reports-slim-list",
+              "api-reference/endpoint/marketability-reports-slim-get",
+              "api-reference/endpoint/marketability-export"
+            ]
+          },
+          {
+            "group": "Comparables",
+            "pages": [
+              "api-reference/endpoint/similarity-reports-list",
+              "api-reference/endpoint/similarity-reports-get",
+              "api-reference/endpoint/comparables-list",
+              "api-reference/endpoint/comparables-all",
+              "api-reference/endpoint/comparables-get"
+            ]
+          },
+          {
+            "group": "Alerts",
+            "pages": [
+              "api-reference/endpoint/alerts-list",
+              "api-reference/endpoint/alerts-get",
+              "api-reference/endpoint/alerts-results"
+            ]
           },
           {
             "group": "Market listings",
@@ -53,6 +84,29 @@
             ]
           },
           {
+            "group": "Greece: transactions and records",
+            "pages": [
+              "api-reference/endpoint/gr-transactions-list",
+              "api-reference/endpoint/gr-transactions-ids",
+              "api-reference/endpoint/gr-transactions-get",
+              "api-reference/endpoint/building-permits-list",
+              "api-reference/endpoint/building-permits-get",
+              "api-reference/endpoint/companies-list",
+              "api-reference/endpoint/companies-get"
+            ]
+          },
+          {
+            "group": "Greece: location tools",
+            "pages": [
+              "api-reference/endpoint/geocode-address",
+              "api-reference/endpoint/kaek-search",
+              "api-reference/endpoint/points-of-interest",
+              "api-reference/endpoint/gis-layers",
+              "api-reference/endpoint/layer-properties",
+              "api-reference/endpoint/reconstruction-cost"
+            ]
+          },
+          {
             "group": "Cyprus: places and market",
             "pages": [
               "api-reference/endpoint/cy-districts",
@@ -61,6 +115,23 @@
               "api-reference/endpoint/cy-quarters",
               "api-reference/endpoint/cy-quarter",
               "api-reference/endpoint/cy-sales-activity"
+            ]
+          },
+          {
+            "group": "Cyprus: transactions and listings",
+            "pages": [
+              "api-reference/endpoint/cy-transactions-search",
+              "api-reference/endpoint/cy-transactions-get",
+              "api-reference/endpoint/cy-listings-search"
+            ]
+          },
+          {
+            "group": "Cyprus: new developments",
+            "pages": [
+              "api-reference/endpoint/cy-projects-list",
+              "api-reference/endpoint/cy-projects-get",
+              "api-reference/endpoint/cy-project-units",
+              "api-reference/endpoint/cy-project-developers"
             ]
           },
           {

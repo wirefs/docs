@@ -1,0 +1,194 @@
+---
+title: "List nearby points of interest"
+description: "The schools, transport stops, shops, healthcare and other amenities closest to a coordinate, with the distance to each."
+openapi: "POST /api/points-of-interest/"
+---
+
+## Overview
+
+Returns the amenities closest to a point: schools, metro and bus stops, supermarkets, parks, banks, hospitals and similar places. Ask Wire picks them with the same rules it uses for the neighbourhood section of a marketability report, so the list matches what a valuation shows for the same location.
+
+Each point of interest (POI) records:
+
+- **What it is**: `name_en` and `name_gr`, a fine-grained `place_type` (for example `metro_station`) and a broader `place_category` label (for example `Transportation`).
+- **Where it is**: `latitude` and `longitude` in WGS84 decimal degrees.
+- **How far it is**: `distance`, the straight-line distance in metres from the point you sent.
+- **Where it came from**: `external_id`, the POI's ID in the dataset Ask Wire loaded it from.
+
+The POIs come from Ask Wire's own database, which holds places in Greece and Cyprus. This endpoint doesn't call an outside provider. The data is the same for every caller and isn't tied to your organisation.
+
+This is a read. The request uses `POST` only to carry the coordinates in a JSON body: it creates and changes nothing, and you can repeat it freely.
+
+### How POIs are selected
+
+1. Ask Wire searches each group of place types within that group's radius:
+
+   | Group | `place_type` values | Radius |
+   | ----- | ------------------- | ------ |
+   | Education | `elementary_school`, `high_school`, `primary_school`, `kindergarden` | 1 km |
+   | Metro | `metro_station` | 2 km |
+   | Future metro | `future_metro_station` | 2 km |
+   | Tram | `tram_station` | 2 km |
+   | Train | `train_station` | 2 km |
+   | Bus | `bus_stop`, `bus_station` | 1 km |
+   | Recreation | `park`, `playground` | 1 km |
+   | Supermarkets | `supermarket` | 1 km |
+   | Fuel | `fuel_station` | 1 km |
+   | Shopping | `shopping_mall` | 1 km |
+   | Healthcare | `hospital`, `clinic` | 1 km |
+   | Religion | `church` | 1 km |
+   | Finance | `bank` | 1 km |
+   | Airport | `airport` | 10 km |
+   | Safety | `police` | 1 km |
+   | Logistics | `post_office` | 1 km |
+   | Sports | `sports` | 1 km |
+   | Higher education | `university` | 1 km |
+   | Administration | `city_hall` | 1 km |
+
+2. Each group contributes at most 32 candidates from inside its radius. In very dense areas these are not guaranteed to be the 32 nearest.
+3. All candidates are sorted by distance, closest first.
+4. Ask Wire walks that list and keeps at most **3 POIs per `place_type`** and at most **16 POIs in total**.
+
+So the response is the closest mix of amenity types, not every amenity nearby. In a dense city centre the 16 slots can fill within a few hundred metres, so a metro station just beyond them may not appear. Other place types in Ask Wire's database (`pharmacy`, `embassy`, `consulate`, `college`, `kindergarten`, `cultural_sites_and_museums`, `ev_charging_stations`, `KEP`, `KEPO`) are never returned by this endpoint.
+
+---
+
+## When to use it
+
+- "What is near this property?" Describe a location's amenities in a listing, report or chat answer.
+- "How far is the nearest metro station or school?" Read `distance` for the matching `place_type`.
+- "Is this area well served by public transport?" Count transport POIs and check their distances.
+- Show the amenities around a property on a map.
+
+Use something else when:
+
+- You only have an address: geocode it first with [Geocode an address](/api-reference/endpoint/geocode-address).
+- You want zoning, flood, seismic or wildfire information: [Get map layer data for a point](/api-reference/endpoint/layer-properties).
+- You want objective tax values or crime statistics for the area: [Get GIS layer data for a point](/api-reference/endpoint/gis-layers).
+- You want the POIs Ask Wire stored with a specific valuation: read `points_of_interest` on [Get a marketability report](/api-reference/endpoint/marketability-reports-get).
+
+---
+
+## Headers
+
+| Header         | Type   | Required | Description                                 |
+| -------------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token`    | string | Yes      | API token used to authenticate the request. |
+| `Content-Type` | string | Yes      | Must be `application/json`. Form-encoded bodies return `415`. |
+
+---
+
+## Request body
+
+A JSON object:
+
+| Field       | Type   | Required | Values/format | Description |
+| ----------- | ------ | -------- | ------------- | ----------- |
+| `latitude`  | number | Yes      | `-90` to `90` | Latitude of the point, WGS84 decimal degrees. |
+| `longitude` | number | Yes      | `-180` to `180` | Longitude of the point, WGS84 decimal degrees. |
+
+There are no other options. You can't choose place types, a radius or a result count. Filter the response yourself if you need fewer types.
+
+---
+
+## Example request
+
+```bash
+curl -X POST "https://pandora.ask-wire.com/api/points-of-interest/" \
+  -H "Api-Token: YOUR_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"latitude": 37.9758324, "longitude": 23.7318556}'
+```
+
+---
+
+## Response
+
+A JSON array of 0 to 16 POIs, closest first. It is not paginated. An empty array means nothing qualifying lies within the radii.
+
+Verified against a live response on 1 December 2026 for Ermou 15, Athens (list shortened to 4 of 16 items):
+
+```json
+[
+  {
+    "id": 65213,
+    "external_id": "n3998346578",
+    "name_en": "BAZAAR",
+    "name_gr": "BAZAAR",
+    "place_category": "Supermarket",
+    "place_type": "supermarket",
+    "latitude": 37.9756576,
+    "longitude": 23.7307834,
+    "distance": 95.97
+  },
+  {
+    "id": 70785,
+    "external_id": "1000428",
+    "name_en": "1st Standard General High School Of Athens - Gennadeio",
+    "name_gr": "1ο Πρότυπο Γενικό Λύκειο Αθηνών - Γενναδειο",
+    "place_category": "Education",
+    "place_type": "high_school",
+    "latitude": 37.974385,
+    "longitude": 23.731502,
+    "distance": 163.9
+  },
+  {
+    "id": 24442,
+    "external_id": "n4040161761",
+    "name_en": "National Bank of Greece",
+    "name_gr": "Εθνική Τράπεζα Της Ελλάδος",
+    "place_category": "Bank",
+    "place_type": "bank",
+    "latitude": 37.976431,
+    "longitude": 23.7335931,
+    "distance": 166.2
+  },
+  {
+    "id": 25492,
+    "external_id": "10341",
+    "name_en": "Syntagma",
+    "name_gr": "Σύνταγμα",
+    "place_category": "Transportation",
+    "place_type": "bus_stop",
+    "latitude": 37.9745075,
+    "longitude": 23.734044,
+    "distance": 241.86
+  }
+]
+```
+
+### Point of interest object
+
+| Field            | Type           | Description |
+| ---------------- | -------------- | ----------- |
+| `id`             | integer        | Ask Wire's ID for the POI. |
+| `external_id`    | string \| null | The POI's ID in the dataset it was loaded from. Formats vary by source: for example `n3998346578` or `w713427930` (OpenStreetMap-style node and way IDs), a plain number such as `10341`, or a code such as `EK011`. `null` when the source had none. |
+| `name_en`        | string \| null | English name. Can be generic (`Park`) or the same as `name_gr` when the source has only one name. |
+| `name_gr`        | string \| null | Greek name. |
+| `place_category` | string \| null | Broad label from the source data, for example `Education`, `Transportation`, `Supermarket`, `Park`, `Bank`, `Energy`, `Sports`. Free text, not a fixed list. |
+| `place_type`     | string         | Fine-grained type. One of the values in the selection table above. Note the spelling `kindergarden`. |
+| `latitude`       | number \| null | Latitude, WGS84 decimal degrees. |
+| `longitude`      | number \| null | Longitude, WGS84 decimal degrees. |
+| `distance`       | number         | Great-circle distance from the point you sent, in metres, rounded to 2 decimals. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400`  | A coordinate is missing, not a number, or out of range. | `{"latitude": ["Ensure this value is less than or equal to 90.0."], "longitude": ["This field is required."]}` |
+| `400`  | The body is not valid JSON. | `{"detail": "JSON parse error - …"}` |
+| `403`  | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403`  | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `415`  | The body isn't sent as `application/json`. | `{"detail": "Unsupported media type \"application/x-www-form-urlencoded\" in request."}` |
+
+---
+
+## Related endpoints
+
+- [Geocode an address](/api-reference/endpoint/geocode-address): get coordinates for an address first.
+- [Get map layer data for a point](/api-reference/endpoint/layer-properties): zoning and natural-hazard data for the same point.
+- [Get GIS layer data for a point](/api-reference/endpoint/gis-layers): objective values, cadastral parcel and crime statistics for the same point.
+- [Locate a coordinate](/api-reference/endpoint/locate): the administrative divisions containing the point.
+- [Get a marketability report](/api-reference/endpoint/marketability-reports-get): a valuation, which uses the same POI selection.

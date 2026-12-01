@@ -1,0 +1,197 @@
+---
+title: "Get a Greek property transaction"
+description: "One recorded Greek property sale by ID: price, areas, rights, contract date and location."
+openapi: "GET /api/transactions/{id}/"
+---
+
+## Overview
+
+Returns one recorded Greek property transaction: a completed transfer of one property (or a right on it) from the Greek tax administration's register of property transfer values. The record has the same fields as the items of [List Greek property transactions](/api-reference/endpoint/gr-transactions-list), which explains the data source, how a multi-property contract splits into several records, and how the location fields map to the [Greek administrative hierarchy](/api-reference/endpoint/gr-transactions-list#greek-administrative-hierarchy).
+
+Unlike the list, this endpoint also returns records without a price per m², so `price_per_sqm` can be `null` here.
+
+Get the `id` from [List Greek property transactions](/api-reference/endpoint/gr-transactions-list) or [List Greek transaction IDs](/api-reference/endpoint/gr-transactions-ids). Ask Wire reloads a whole year of transactions at a time and the reload assigns new IDs, so an ID you stored earlier can return `404` after a refresh. Find the record again with the list filters, such as its date, municipality, type and price.
+
+### Who can see what
+
+Records are public market data and aren't scoped to your organisation. Your token's account needs Greek transaction access (`can_read_gr_comparables` and `get_extended_transaction_gr`). The plan limits of the list apply to the record itself:
+
+- If your plan doesn't include recent transactions, the record's `contracted_at` must be at least 180 days in the past (six 30-day months by default).
+- If your plan covers only part of Greece, the record's municipality must be inside your area.
+
+A record outside these limits returns `403 {"error": "You do not have permission to access this listing"}`. Note that this body uses `error`, not `detail`.
+
+---
+
+## When to use it
+
+- Open one sale you found through the list or the ID endpoint.
+- Refresh the details of a sale you referenced in a report, using `fields` to fetch only what you need.
+
+To find sales, use [List Greek property transactions](/api-reference/endpoint/gr-transactions-list). For area statistics, use [Greece sales activity](/api-reference/endpoint/greece-sales-activity).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Transaction ID, for example `539299`. |
+
+---
+
+## Query parameters
+
+| Parameter | Type   | Values / format | Description |
+| --------- | ------ | --------------- | ----------- |
+| `fields`  | string | Comma-separated field names | Return only these fields, for example `id,price,price_per_sqm`. Names that don't exist are ignored. Default: every field. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/transactions/539299/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (nothing shortened):
+
+```json
+{
+  "id": 539299,
+  "administrative_division": {
+    "id": 1120,
+    "name_en": "Gerakas"
+  },
+  "administrative_division_level_5": {
+    "id": 328,
+    "name_en": "Pallini"
+  },
+  "administrative_division_level_6": {
+    "id": 1120,
+    "name_en": "Gerakas"
+  },
+  "created_at": "2026-10-07T05:54:15.721859Z",
+  "modified_at": "2026-10-07T05:54:15.721876Z",
+  "external_id": "2026_10_9",
+  "raw_nomarxia": "ΑΝΑΤ. ΑΤΤΙΚΗΣ (ΝΟΜΑΡΧΙΑ)",
+  "raw_municipality": "ΓΕΡΑΚΑ",
+  "raw_municipal_unit": "ΓΕΡΑΚΑ",
+  "code": "351490901",
+  "apaa": true,
+  "number_of_facades": 1,
+  "zone_value": "1350.0000",
+  "main_area": "235.2200",
+  "secondary_area": null,
+  "construction_year": 2003,
+  "real_rights": "full_ownership",
+  "share": "100.00000",
+  "property_type": "apartment",
+  "sub_property_type": "Κατοικία ή διαμέρισμα πλήν μονοκατοικίας",
+  "condition": "",
+  "floor": "3",
+  "parcel_area": "497.4000",
+  "parcel_real_rights": "full_ownership",
+  "parcel_share": "33.30000",
+  "total_built_area": "633.4000",
+  "contracted_at": "2026-10-01",
+  "price": "225571.7100",
+  "price_per_sqm": "958.9818",
+  "region": 13,
+  "regional_unit": 62,
+  "municipality": 328,
+  "municipal_unit": 1120
+}
+```
+
+With `fields=id,price,price_per_sqm`, the same record came back as:
+
+```json
+{
+  "id": 539299,
+  "price": "225571.7100",
+  "price_per_sqm": "958.9818"
+}
+```
+
+### Transaction object
+
+Decimal values (areas, prices, shares, zone value) come back as **strings** with four or five decimal places, for example `"225571.7100"`. Parse them as numbers before calculating.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Ask Wire transaction ID. Changes when Ask Wire reloads the record's year. |
+| `external_id` | string | The record's ID in the source file, as `<year>_<month>_<sequence>`, for example `2026_10_9`. Unique. |
+| `contracted_at` | date \| null | Contract date, `YYYY-MM-DD`. |
+| `price` | string (decimal) \| null | Price of the transferred right, in euros. When one contract covers several properties, each record carries its own part of the contract price. |
+| `price_per_sqm` | string (decimal) \| null | Euros per m², calculated by Ask Wire: `price / parcel_area` for `plot`, and `price / main_area` for every other type. It isn't adjusted for `share` or `parcel_share`, so a partial share of a property shows a low figure. Can be `null` on this endpoint, unlike in the list. |
+| `property_type` | string \| null | Ask Wire's category, matched from `sub_property_type`: `apartment`, `house`, `commercial` (business premises), `industrial`, `warehouse` (including agricultural and livestock buildings), `plot`, `parking` or `other` (for example sports, education, tourism or healthcare buildings, and transferable building rights). |
+| `sub_property_type` | string \| null | The property category as published, in Greek, for example `Κατοικία ή διαμέρισμα πλήν μονοκατοικίας` (dwelling or flat other than a detached house), `Μονοκατοικία` (detached house), `Οικόπεδα` (plots) or `Θέση στάθμευσης` (parking space). |
+| `real_rights` | string \| null | Right transferred on the building: `full_ownership` (*πλήρης κυριότητα*), `limited_ownership` (bare ownership, *ψιλή κυριότητα*: ownership without the right to use the property) or `epikarpia` (usufruct, *επικαρπία*: the right to use the property and its income without owning it). `null` when not given. |
+| `share` | string (decimal) \| null | Percentage of the building transferred, `0`–`100`. `100` means the whole unit. |
+| `parcel_real_rights` | string \| null | Right transferred on the plot, with the same values as `real_rights`. |
+| `parcel_share` | string (decimal) \| null | Percentage of the plot transferred, `0`–`100`. For a flat, this is its undivided share of the building plot. |
+| `main_area` | string (decimal) \| null | Area of the main spaces, in m². |
+| `secondary_area` | string (decimal) \| null | Area of auxiliary spaces (such as storage rooms), in m². |
+| `parcel_area` | string (decimal) \| null | Area of the plot, in m². |
+| `total_built_area` | string (decimal) \| null | Total built area of all buildings on the plot, in m². |
+| `construction_year` | integer \| null | Year the building was built. |
+| `floor` | string \| null | Floor as published, for example `0` (ground floor) or `3`. Empty string when not applicable. |
+| `number_of_facades` | integer \| null | Number of sides facing a street. |
+| `condition` | string \| null | Special conditions of the property as published (*Ειδικές Συνθήκες Ακινήτου*). Usually an empty string. |
+| `zone_value` | string (decimal) \| null | Official zone price (*τιμή ζώνης*) for the location, in euros per m², from Greece's objective property valuation system. It is a tax reference value, not a market price. |
+| `apaa` | boolean \| null | `true` when the source marks the property as inside the objective property valuation system (*Εντός ΑΠΑΑ*), `false` when outside (*Εκτός ΑΠΑΑ*), `null` when not given. Records outside the system can still carry a `zone_value`. |
+| `code` | string | Official 9-digit code of the area (municipal or community district) the property is in. See [Greek administrative hierarchy](/api-reference/endpoint/gr-transactions-list#greek-administrative-hierarchy). |
+| `region` | integer \| null | Region (level 3) ID. |
+| `regional_unit` | integer \| null | Regional unit (level 4) ID. |
+| `municipality` | integer \| null | Municipality (level 5) ID. |
+| `municipal_unit` | integer \| null | Municipal unit (level 6) ID. |
+| `administrative_division_level_5` | object \| null | The municipality as a division reference (see below). |
+| `administrative_division_level_6` | object \| null | The municipal unit as a division reference. |
+| `administrative_division` | object \| null | Older duplicate of `administrative_division_level_6`. |
+| `raw_nomarxia` | string \| null | Prefecture name as published, in Greek capitals. |
+| `raw_municipality` | string \| null | Municipality name as published. Can name the municipal unit instead. |
+| `raw_municipal_unit` | string \| null | Municipal or community district name as published. |
+| `created_at`, `modified_at` | datetime | When Ask Wire loaded and last updated the record. Not the contract date. |
+
+### Division reference object
+
+| Field     | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Administrative division ID, as used by [List municipalities](/api-reference/endpoint/municipalities) and [List municipal units](/api-reference/endpoint/municipal-units). |
+| `name_en` | string  | English name. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403` | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is invalid, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `403` | The account has no Greek transaction access. | `{"detail": "Don't have permission"}` |
+| `403` | The account lacks extended transaction access, or the record is outside the plan's recent-sales or geography limit. | `{"error": "You do not have permission to access this listing"}` |
+| `404` | No transaction has this ID (or it was reloaded under a new ID). | `{"detail": "No Transaction matches the given query."}` |
+
+---
+
+## Related endpoints
+
+- [List Greek property transactions](/api-reference/endpoint/gr-transactions-list): search and filter transactions.
+- [List Greek transaction IDs](/api-reference/endpoint/gr-transactions-ids): IDs that match your filters.
+- [Greece sales activity](/api-reference/endpoint/greece-sales-activity): statistics over the same records.
+- [List municipalities](/api-reference/endpoint/municipalities), [List municipal units](/api-reference/endpoint/municipal-units): names and codes for the division IDs.

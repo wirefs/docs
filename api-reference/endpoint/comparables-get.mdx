@@ -1,0 +1,244 @@
+---
+title: "Get a comparable"
+description: "One piece of valuation evidence by ID: its price, size, similarity, weight and adjustments."
+openapi: "GET /api/comps/{id}/"
+---
+
+## Overview
+
+A *comparable* is one market record used as evidence in a valuation: an advert, a foreclosure auction or, in Cyprus, a registered sale, found near one of your assets and scored for how similar it is. Each comparable belongs to exactly one [similarity report](/api-reference/endpoint/similarity-reports-get) (`similarity_report`). It holds a snapshot of the record taken when the report was calculated, not a live link to it.
+
+Each comparable holds:
+
+- **What it is**: `kind` (sale or rent evidence), `listing_kind` (the market segment), identifiers of the source record (`listing_id`, `transaction_similar_id`, `source`, `listing_url`), its position and photos.
+- **The evidence**: `price`, `price_sqm`, areas, construction year, rooms, floor, `posted_at` and, for Cyprus transactions, `transaction_date` and `cadastral_data` (parcel, registration and zoning).
+- **How the valuation uses it**: `similarity`, the selection flags, `weight_percentage`, eight adjustment multipliers, and the resulting `adjusted_price_sqm` and `weighted_adjusted_price_sqm`.
+
+How the selection flags, weights and adjustments work:
+
+- `in_pool`: the comparable passes the report's current filters (market segments and similarity bands). Comparables outside the pool are kept but ignored.
+- `selected`: the comparable counts in the valuation. At first the 10 most similar comparables of each kind (sale and rent) are selected; a valuer can change the selection in the Ask Wire app.
+- `visualised`: the comparable is shown in the exported marketability report. A comparable that isn't selected isn't shown.
+- `weight_percentage`: its share of the estimate. The selected comparables of one kind sum to 1. Weights start in proportion to similarity and a valuer can edit them.
+- Adjustment multipliers (`location_percentage` to `key_features_percentage`): a valuer's corrections for differences from the asset. `1.0` means no adjustment.
+
+The arithmetic: `adjusted_price_sqm` = `price_sqm` × the eight multipliers, and `weighted_adjusted_price_sqm` = `adjusted_price_sqm` × `weight_percentage`. The sum of `weighted_adjusted_price_sqm` over the selected sale comparables is the report's `adjusted_price_sqm`, and over the selected rent comparables its `rental_adjusted_price_sqm`. For example, the ten selected sale comparables of report 16158 sum to €1,939.90 per m², which is the report's `adjusted_price_sqm`.
+
+How it links to other resources:
+
+- `similarity_report` → [Get a similarity report](/api-reference/endpoint/similarity-reports-get). That report's `marketability_report` → [Get a marketability report](/api-reference/endpoint/marketability-reports-get), and its `asset` → [Get one of your properties](/api-reference/endpoint/assets-get).
+- Greece: `listing_id` is the market property's reference ID. Pass it to [Retrieve a property by reference ID](/api-reference/endpoint/get-by-reference-id) for the full, current advert, which also gives you its Ask Wire `id` for [Retrieve a property](/api-reference/endpoint/get-by-id).
+- Cyprus: `transaction_similar_id` (`txn-…`) → [Get a Cyprus transaction](/api-reference/endpoint/cy-transactions-get). Listing comparables carry a Cyprus listing ID (`lis-…`) in `listing_id`; [Search Cyprus listings](/api-reference/endpoint/cy-listings-search) covers Cyprus adverts. The parcel in `cadastral_data` → [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel) and [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration).
+
+This endpoint returns one comparable by its `id`. Unlike the list endpoints, it also returns comparables outside the pool (`in_pool: false`).
+
+Your API token only reaches comparables of your organisation's own similarity reports. Another organisation's comparable returns `404`, as does an ID that doesn't exist or was replaced when its report was recalculated.
+
+The API token is read-only here: changing a comparable (`PATCH /api/comps/{id}/`) with a token returns `403 {"detail": "API tokens can only read this resource."}`.
+
+---
+
+## When to use it
+
+- Refresh one comparable you already know, for example after a valuer changed its weight or adjustments.
+- Explain one piece of evidence: its similarity, weight, adjustments and resulting `weighted_adjusted_price_sqm`.
+- Follow a comparable to its source record (`listing_id`, `transaction_similar_id`) or its report (`similarity_report`).
+
+Use another endpoint for nearby needs:
+
+- All comparables of a report: [List comparables](/api-reference/endpoint/comparables-list) or [List all comparables](/api-reference/endpoint/comparables-all) with `similarity_report_id`.
+- The report's totals: [Get a similarity report](/api-reference/endpoint/similarity-reports-get).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Comparable ID, from `id` in [List comparables](/api-reference/endpoint/comparables-list) or [List all comparables](/api-reference/endpoint/comparables-all). |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/comps/9568501/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (a Cyprus Land Registry transaction):
+
+```json
+{
+  "id": 9568501,
+  "location_percentage": 1.0,
+  "size_percentage": 1.0,
+  "floor_percentage": 1.0,
+  "age_percentage": 1.0,
+  "source_percentage": 1.0,
+  "condition_percentage": 1.0,
+  "quality_traits_percentage": 1.0,
+  "key_features_percentage": 1.0,
+  "weight_percentage": 0.1,
+  "images": null,
+  "adjusted_price_sqm": 2184.0,
+  "weighted_adjusted_price_sqm": 218.4,
+  "deleted": false,
+  "created_at": "2026-12-01T13:10:22.051698Z",
+  "modified_at": "2026-12-01T13:10:26.336401Z",
+  "build_area": 289.0,
+  "land_area": 616.0,
+  "price": "640000.0000",
+  "price_sqm": "2184.0000",
+  "address": null,
+  "construction_year": 2008,
+  "number_of_bedrooms": null,
+  "number_of_bathrooms": null,
+  "listing_url": null,
+  "source": null,
+  "listing_id": "txn-SEUwyfjUx",
+  "listing_kind": "transactions",
+  "transaction_similar_id": "txn-SEUwyfjUx",
+  "transaction_kind": "cos",
+  "similarity": 0.9475,
+  "visualised": true,
+  "selected": true,
+  "kind": "sale",
+  "latitude": 34.9447159852054,
+  "longitude": 33.58301305105206,
+  "posted_at": "2026-10-27T00:00:00Z",
+  "floor_number": null,
+  "renovated": null,
+  "building_floor_count": null,
+  "garage": null,
+  "property_type": "House",
+  "in_pool": true,
+  "transaction_date": "2026-10-27T00:00:00Z",
+  "cadastral_data": {
+    "zone_data": {
+      "name": "Κα5",
+      "building_ratio": 1.0,
+      "classification": "residential",
+      "coverage_ratio": 0.5,
+      "max_building_floors": 3,
+      "max_building_height": 13.5,
+      "parcel_assignment_percentage": 1.0
+    },
+    "parcel_data": {
+      "plan": "47W1",
+      "plot": "1065",
+      "sheet": "40"
+    },
+    "registration_block": "0",
+    "registration_number": "5844",
+    "transaction_agreement_date": "2026-10-27T00:00:00+00:00",
+    "transaction_acceptance_date": "2026-10-30T00:00:00+00:00",
+    "transaction_first_seen_at_date": "2026-10-27T00:00:00+00:00"
+  },
+  "similarity_report": 16158
+}
+```
+
+### Comparable object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Comparable ID. Changes when the report is recalculated, because its comparables are then recreated. |
+| `similarity_report` | integer | The similarity report this comparable is evidence for. See [Get a similarity report](/api-reference/endpoint/similarity-reports-get). |
+| `kind` | string | Which side of the valuation it is evidence for: `sale` (prices) or `rent` (monthly rents). |
+| `listing_kind` | string \| null | Market segment. `open_market`: an ordinary advert. `reo`: a bank- or servicer-owned property advertised for sale (Greece). `foreclosure`: an auction that hasn't been awarded (Greece). `sold_foreclosure`: an auction conducted and awarded (Greece). `rent`: a Greek rental advert. `transactions`: a registered Land Registry sale (Cyprus). `sale`: legacy value. |
+| `listing_id` | string \| null | ID of the source record. Greece: the property's reference ID (`source:identifier`), which you pass to [Retrieve a property by reference ID](/api-reference/endpoint/get-by-reference-id) to get the full advert and its Ask Wire `id` for [Retrieve a property](/api-reference/endpoint/get-by-id). Cyprus: a listing ID (`lis-…`) or a transaction ID (`txn-…`). |
+| `transaction_similar_id` | string \| null | Cyprus transactions only: the transaction ID (`txn-…`). See [Get a Cyprus transaction](/api-reference/endpoint/cy-transactions-get). |
+| `transaction_kind` | string \| null | Cyprus transactions only: `cos` (a contract of sale) or `sale` (a sale transfer). |
+| `source` | string \| null | Greece: where the advert came from, as an agency or portal slug (for example `eauction_greece`). `null` in Cyprus. |
+| `listing_url` | string \| null | Greece: link to the original advert. `null` in Cyprus. |
+| `images` | array of strings \| null | Greece: photo URLs from the advert. `null` when there are none. |
+| `address` | string \| null | Greece: address as published. `null` in Cyprus. |
+| `latitude`, `longitude` | number \| null | WGS84 position of the comparable. |
+| `property_type` | string \| null | Greece: the advert's property type. Cyprus: the asset's property type (comparables always match it). |
+| `price` | string (decimal) \| null | Asking price, sale price or (for `kind: rent`) monthly rent, euros. |
+| `price_sqm` | string (decimal) \| null | Price per m², euros (monthly rent per m² for `kind: rent`). For `Plot` and `Field` reports it is per m² of land. Comparables without it are never selected. |
+| `build_area` | number \| null | Build area, m². |
+| `land_area` | number \| null | Land area, m². |
+| `construction_year` | integer \| null | Construction year. |
+| `number_of_bedrooms` | integer \| null | Bedrooms. |
+| `number_of_bathrooms` | integer \| null | Bathrooms (Greece only). |
+| `floor_number` | integer \| null | Floor. |
+| `building_floor_count` | integer \| null | Floors in the building (Greece only). |
+| `renovated`, `garage` | boolean \| null | Renovated and garage flags from the advert (Greece only). |
+| `posted_at` | datetime \| null | Listings: when Ask Wire first saw the advert. Cyprus transactions: the transaction date. |
+| `transaction_date` | datetime \| null | Cyprus transactions only: the transaction date. `null` for listings. |
+| `cadastral_data` | object \| null | Cyprus transactions: parcel, registration and zoning details (see below). `{}` for Cyprus listings, `null` in Greece. |
+| `similarity` | number | How similar it is to the asset, 0 to 1: a score per factor (location, date, build area, land area, construction year, floor, building floors) multiplied by the report's weight for that factor and summed. Always above 0.5, because weaker candidates are discarded. |
+| `in_pool` | boolean | Whether it passes the report's current segment and similarity-band filters. The list endpoints only return `true`. |
+| `selected` | boolean | Whether it counts in the valuation. At first, the 10 most similar comparables of each kind are selected. |
+| `visualised` | boolean | Whether it is shown in the exported marketability report. A comparable that isn't selected isn't shown. |
+| `weight_percentage` | number \| null | Its share of the estimate, 0 to 1, rounded to three decimals. The selected comparables of one kind sum to 1. Set in proportion to similarity, then adjustable by a valuer. `null` when never weighted; a deselected comparable can keep an old weight, which is then ignored. |
+| `location_percentage`, `size_percentage`, `floor_percentage`, `age_percentage`, `source_percentage`, `condition_percentage`, `quality_traits_percentage`, `key_features_percentage` | number | Adjustment multipliers a valuer applies for differences from the asset: location, size, floor, age, source type, condition, quality traits and key features. `1.0` (the default) means no adjustment; `1.05` raises this comparable's price per m² by 5 %. |
+| `adjusted_price_sqm` | number \| null | `price_sqm` × all eight multipliers, euros. `null` without `price_sqm`. |
+| `weighted_adjusted_price_sqm` | number \| null | `adjusted_price_sqm` × `weight_percentage`, euros. `null` when either is missing. Summed over the selected sale comparables it gives the report's `adjusted_price_sqm`. |
+| `deleted` | boolean | Always `false`: deleted comparables are not returned. |
+| `created_at`, `modified_at` | datetime | Record timestamps (UTC). |
+
+### Cadastral data object
+
+`cadastral_data` on Cyprus transaction comparables.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `parcel_data` | object | Land Registry parcel: `sheet`, `plan` and `plot` (parcel number), all strings. Look the parcel up with [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel). |
+| `registration_block`, `registration_number` | string \| null | Land Registry registration block and number. See [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration). |
+| `zone_data` | object | Planning zone of the parcel (see below). |
+| `transaction_agreement_date` | string \| null | Agreement date (ISO 8601). |
+| `transaction_acceptance_date` | string \| null | Acceptance date (ISO 8601). |
+| `transaction_first_seen_at_date` | string \| null | Date Ask Wire uses as the transaction date (ISO 8601); the same as `transaction_date`. |
+
+### Zone data object
+
+`cadastral_data.zone_data`.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `name` | string \| null | Zone code, for example `Κα5`. |
+| `classification` | string \| null | Zone use: `residential`, `touristic`, `commercial`, `husbandry`, `industrial`, `agricultural`, `other`, `public_uses`, `mixed_uses`, `protection_zone`, `offices`. |
+| `coverage_ratio` | number \| null | Maximum share of the plot that may be built on, as a fraction. |
+| `building_ratio` | number \| null | Building coefficient: maximum floor area as a multiple of the plot area. |
+| `max_building_floors` | integer \| null | Maximum number of floors. |
+| `max_building_height` | number \| null | Maximum building height, metres. |
+| `parcel_assignment_percentage` | number \| null | Share of the parcel inside this zone, as a fraction. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403` | No `Api-Token` header. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `403` | `PATCH` with an API token. | `{"detail": "API tokens can only read this resource."}` |
+| `404` | No comparable with this `id` in your organisation's reports. | `{"detail": "No Comparable matches the given query."}` |
+
+---
+
+## Related endpoints
+
+- [List comparables](/api-reference/endpoint/comparables-list): the evidence of a report, most similar first.
+- [List all comparables](/api-reference/endpoint/comparables-all): every pool comparable of a report in one response.
+- [Get a similarity report](/api-reference/endpoint/similarity-reports-get): the report a comparable belongs to.
+- [Get a marketability report](/api-reference/endpoint/marketability-reports-get): the valuation document the report feeds.
+- [Retrieve a property by reference ID](/api-reference/endpoint/get-by-reference-id): the advert behind a Greek comparable.
+- [Retrieve a property](/api-reference/endpoint/get-by-id): the same advert by Ask Wire ID.
+- [Get a Cyprus transaction](/api-reference/endpoint/cy-transactions-get): the transaction behind a Cyprus comparable.
+- [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel): the parcel in `cadastral_data`.

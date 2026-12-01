@@ -1,0 +1,418 @@
+---
+title: "List similarity reports (slim)"
+description: "Page through your similarity reports without five of the full fields; the ID in the path is ignored."
+openapi: "GET /api/similarity-report/{id}/slim/"
+---
+
+## Overview
+
+Despite its path, this endpoint is a **list**. It returns all of your similarity reports, newest first, paginated, in the *slim* shape. The `{id}` in the path is required by the route but ignored: any integer, even one that matches no report, returns the same list. To get one report, use [Get a similarity report](/api-reference/endpoint/similarity-reports-get).
+
+The slim shape is the full report minus five fields: `comparables` (always empty anyway), `adjusted_price_sqm`, `rental_adjusted_price_sqm`, `run_configuration` and `initial_rental_yield_range`. Every other field is the same, so a slim report is only slightly smaller (about 4 % in the verified example).
+
+A *similarity report* is the comparables analysis behind a valuation of one of your assets. Ask Wire gathers market evidence around the asset, scores how similar each record is to it, and keeps every candidate as a *comparable*. It then selects the most similar ones, weights them and turns them into a value.
+
+Each report holds:
+
+- **The subject**: the asset it values (`asset`) and the attributes copied from it when the report was created: `property_type`, areas, construction year, floor, `renovation_year`, `road_access`, address, coordinates and place IDs.
+- **The search**: the search area (`run_configuration`, a radius in kilometres or a polygon), the weight of each similarity factor (`location_weight`, `date_weight` and so on), and the pool filters (`sale_listing_kinds`, `rent_listing_kinds`, `sale_percentage_ranges`, `rent_percentage_ranges`).
+- **The result**: the estimated sale price per m² and in total with a ±10 % range, the monthly rent and its range, the gross yield, `average_similarity`, two confidence scores, how many comparables are selected, and `statistics` on how many candidates fell into each similarity band.
+- **The first result**: the `initial_*` fields keep the values from the first calculation, so you can see what later manual edits changed.
+
+Where the evidence comes from:
+
+- **Greece**: public sale and rental adverts and foreclosure auctions (the market [properties](/api-reference/endpoint/get)) of the same property type inside the search area. Duplicate adverts, records flagged as outliers and non-public records are left out. A renovated asset is compared only with renovated adverts; otherwise renovated adverts are excluded. Floors must match too: an asset on floor -1, 0 or 1 is compared only with records on that same floor, and an asset on floor 2 or higher only with records on floor 2 or higher.
+- **Cyprus**: open-market Land Registry transactions of the same property type from the last two years (sale side), plus sale and rental adverts first seen in the last two years for apartments and houses. Plot and field reports only use transactions with the same road access and zone classification.
+
+How the value is calculated:
+
+1. Every candidate gets a `similarity` from 0 to 1: a score per factor (location, date, build area, land area, construction year, floor, building floors), multiplied by the report's weight for that factor and summed. Candidates scoring 0.5 or less are discarded, so every comparable scores above 0.5.
+2. The 10 most similar sale candidates and the 10 most similar rent candidates are *selected*. Each gets a `weight_percentage` in proportion to its similarity, so each side's weights sum to 1.
+3. Each comparable's price per m² is multiplied by its adjustment factors (all `1.0` unless a valuer changed them).
+4. The report's `adjusted_price_sqm` is the weighted sum over the selected sale comparables. `adjusted_price` multiplies it by the build area, or by the land area for `Plot` and `Field`. The rent side works the same way with the build area. `adjusted_rental_yield` is the annual rent divided by the price.
+
+The values are stored when the report is calculated and whenever its comparables are edited in the Ask Wire app. They are a snapshot, not live market data: `modified_at` shows when they last changed. Recalculating a report (for example after its search radius changes) deletes its comparables and creates new ones with new IDs.
+
+**Similarity report or marketability report?** A *marketability report* ([Get a marketability report](/api-reference/endpoint/marketability-reports-get)) is the full valuation document for the asset: property description, neighbourhood and nearby places, zoning, market positioning, a review status, and the PDF or Word export. Its comparables and value figures come from the similarity report linked to it (`marketability_report` here, `similarity_report` there). Use the similarity report for the numbers and the evidence, and the marketability report for the document and its narrative.
+
+Your API token only returns your organisation's reports: those whose `client_id` is your client. Deleted reports are never returned. A report of another organisation, or one that doesn't exist, returns `404`.
+
+Each report links to the asset it values (`asset`, see [Get one of your properties](/api-reference/endpoint/assets-get)) and to its marketability report (`marketability_report`, see [Get a marketability report](/api-reference/endpoint/marketability-reports-get)). Its evidence is in [List comparables](/api-reference/endpoint/comparables-list): pass the report's `id` as `similarity_report_id`.
+
+This endpoint is read-only: it has no write methods.
+
+---
+
+## When to use it
+
+- Page through your reports when you don't need the price per m², the rental price per m² or the search area. In practice [List similarity reports](/api-reference/endpoint/similarity-reports-list) does the same job with every field and a clearer path, so prefer it.
+
+Use another endpoint for nearby needs:
+
+- One report: [Get a similarity report](/api-reference/endpoint/similarity-reports-get). Don't rely on the ID in this path.
+- The comparables behind a report: [List comparables](/api-reference/endpoint/comparables-list) with `similarity_report_id`.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Required by the route, ignored by the server. Any integer returns the same list. |
+
+---
+
+## Query parameters
+
+| Parameter   | Type              | Values | Description |
+| ----------- | ----------------- | ------ | ----------- |
+| `page`      | integer or string | `1`, `2`, … or `all` | Page number (1-based). `all` returns every report as a plain array. Default `1`. |
+| `page_size` | integer           | 1 to 300 | Results per page. Default `10`; larger values are capped at `300`. |
+
+Results are paginated: 10 per page by default, and `page_size` is capped at 300 (larger values return 300). `page=all` returns every report as a plain JSON array, without the `count`/`next`/`previous` wrapper; use it with care, because each report is a large object. A page past the end returns `404 {"detail": "Invalid page."}`.
+
+Reports are always ordered newest first (`created_at` descending). There are no filters or ordering parameters, and unknown parameters are ignored.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/similarity-report/99999999/slim/?page_size=1" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 with an ID that matches no report (one report shown; client ID, subject address and subject coordinates anonymised):
+
+```json
+{
+  "count": 1341,
+  "next": "http://pandora.ask-wire.com/api/similarity-report/99999999/slim/?page=2&page_size=1",
+  "previous": null,
+  "results": [
+    {
+      "id": 16158,
+      "adjacent_municipalities_pricing": [],
+      "adjusted_price": "560631.0306",
+      "adjusted_rental_price": "2707.1182",
+      "adjusted_rental_yield": "0.0579",
+      "average_similarity": "0.88",
+      "sale_confidence_score": 0.87,
+      "rent_confidence_score": 0.71,
+      "price_range": [
+        504567.927576,
+        616694.133704
+      ],
+      "price_sqm_range": [
+        1745.909784,
+        2133.889736
+      ],
+      "rental_price_range": [
+        2436.4063791000003,
+        2977.8300189000006
+      ],
+      "rental_price_sqm_range": [
+        8.4304719,
+        10.303910100000001
+      ],
+      "rental_yield_range": [
+        4.74,
+        7.08
+      ],
+      "statistics": {
+        "sale_stats": {
+          "total": {
+            "Listings": "Aggregate Totals",
+            "Total_Comps": 315,
+            "greater_than_90": 2,
+            "from_80_to_90": 16,
+            "from_70_to_80": 40,
+            "from_60_to_70": 141,
+            "from_50_to_60": 116,
+            "less_than_50": 0
+          },
+          "open_market": {
+            "Listings": "Open Market",
+            "Total_Comps": 285,
+            "greater_than_90": 1,
+            "from_80_to_90": 14,
+            "from_70_to_80": 38,
+            "from_60_to_70": 129,
+            "from_50_to_60": 103,
+            "less_than_50": 0
+          },
+          "transaction": {
+            "Listings": "Transaction",
+            "Total_Comps": 30,
+            "greater_than_90": 1,
+            "from_80_to_90": 2,
+            "from_70_to_80": 2,
+            "from_60_to_70": 12,
+            "from_50_to_60": 13,
+            "less_than_50": 0
+          }
+        },
+        "rent_stats": {
+          "total": {
+            "Listings": "Aggregate Totals",
+            "Total_Comps": 106,
+            "greater_than_90": 0,
+            "from_80_to_90": 4,
+            "from_70_to_80": 13,
+            "from_60_to_70": 46,
+            "from_50_to_60": 43,
+            "less_than_50": 0
+          },
+          "open_market": {
+            "Listings": "Open Market",
+            "Total_Comps": 106,
+            "greater_than_90": 0,
+            "from_80_to_90": 4,
+            "from_70_to_80": 13,
+            "from_60_to_70": 46,
+            "from_50_to_60": 43,
+            "less_than_50": 0
+          }
+        }
+      },
+      "sale_selected_comparables_count": 10,
+      "sale_visualised_comparables_count": 10,
+      "rent_selected_comparables_count": 10,
+      "rent_visualised_comparables_count": 10,
+      "initial_sale_comparables_count": 10,
+      "initial_sale_visualised_comparables_count": 10,
+      "initial_rent_comparables_count": 10,
+      "initial_rent_visualised_comparables_count": 10,
+      "initial_price_sqm_range": [
+        1745.909784,
+        2133.889736
+      ],
+      "initial_price_range": [
+        504567.927576,
+        616694.133704
+      ],
+      "initial_adjusted_price": 560631.03064,
+      "initial_adjusted_rental_price": 2707.118199,
+      "initial_adjusted_rental_yield": 0.05794438162103798,
+      "initial_average_similarity": 0.8782500000000001,
+      "initial_rent_confidence_score": 0.71,
+      "initial_sale_confidence_score": 0.87,
+      "initial_rental_price_sqm_range": [
+        8.4304719,
+        10.303910100000001
+      ],
+      "initial_rental_price_range": [
+        2436.4063791000003,
+        2977.8300189000006
+      ],
+      "initial_location_weight": 0.35,
+      "initial_date_weight": 0.25,
+      "initial_build_area_weight": 0.25,
+      "initial_land_area_weight": 0.0,
+      "initial_construction_year_weight": 0.15,
+      "initial_floor_number_weight": 0.0,
+      "listing_kinds": [
+        "transactions",
+        "open_market"
+      ],
+      "sale_listing_kinds": [
+        "transactions"
+      ],
+      "rent_listing_kinds": [
+        "open_market"
+      ],
+      "percentage_ranges": [
+        "above_90",
+        "eighty_to_ninety",
+        "seventy_to_eighty",
+        "sixty_to_seventy",
+        "fifty_to_sixty",
+        "below_50"
+      ],
+      "sale_percentage_ranges": [
+        "above_90",
+        "eighty_to_ninety",
+        "seventy_to_eighty",
+        "sixty_to_seventy",
+        "fifty_to_sixty",
+        "below_50"
+      ],
+      "rent_percentage_ranges": [
+        "above_90",
+        "eighty_to_ninety",
+        "seventy_to_eighty",
+        "sixty_to_seventy",
+        "fifty_to_sixty",
+        "below_50"
+      ],
+      "deleted": false,
+      "created_at": "2026-12-01T08:46:56.628334Z",
+      "modified_at": "2026-12-01T13:10:27.424048Z",
+      "owner": null,
+      "client_id": "cln-XXXXXXXXX",
+      "kind": "sale",
+      "version": "1.0",
+      "status": "completed",
+      "property_address": "7103 Aradippou, Cyprus",
+      "latitude": 34.944,
+      "longitude": 33.584,
+      "property_type": "House",
+      "property_build_area": 289.0,
+      "property_land_area": 1428.0,
+      "property_construction_year": 2007,
+      "property_floor_number": 0,
+      "property_building_floor_count": 2,
+      "objective_value": 0.0,
+      "renovation_year": 2019,
+      "location_weight": 0.35,
+      "date_weight": 0.25,
+      "build_area_weight": 0.25,
+      "construction_year_weight": 0.15,
+      "floor_number_weight": 0.0,
+      "land_area_weight": 0.0,
+      "building_floor_count_weight": 0.0,
+      "road_access_weight": 0.0,
+      "zone_weight": 0.0,
+      "road_access": false,
+      "asset": 2036472,
+      "marketability_report": 10544,
+      "region": 2137,
+      "regional_unit": null,
+      "municipality": 2432,
+      "municipal_unit": 2613,
+      "neighborhood": null
+    }
+  ]
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of results across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The records on this page. |
+
+### Slim similarity report object
+
+Each item in `results`. Decimal amounts (`adjusted_price` and similar) are strings with four decimals, to keep their precision.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Similarity report ID. Pass it as `similarity_report_id` to [List comparables](/api-reference/endpoint/comparables-list) to read the evidence behind the report. |
+| `asset` | integer | ID of the asset (your property) the report values. See [Get one of your properties](/api-reference/endpoint/assets-get). |
+| `marketability_report` | integer \| null | ID of the marketability report this similarity report feeds. See [Get a marketability report](/api-reference/endpoint/marketability-reports-get). `null` when the report isn't attached to one. |
+| `client_id` | string \| null | Your organisation's client ID (`cln-…`). Always your own. |
+| `owner` | string \| null | Legacy owner label, for example `ask-wire` on older reports. `null` on recent reports. |
+| `status` | string | `pending`: created, values not calculated yet. `completed`: comparables found and values calculated. |
+| `kind` | string \| null | The asset's listing type when the report was created: `sale`, `rent` or `sold`. |
+| `version` | string | Calculation version, currently `1.0`. |
+| `deleted` | boolean | Always `false`: deleted reports are not returned. |
+| `created_at`, `modified_at` | datetime | Record timestamps (UTC). `modified_at` moves whenever the report is recalculated or its comparables are edited. |
+| `property_address` | string \| null | Address of the asset, copied when the report was created. |
+| `latitude`, `longitude` | number | WGS84 position of the asset: the centre of the comparables search. |
+| `property_type` | string | Property type of the asset, for example `Apartment`, `House`, `Plot` or `Field`. Only comparables of the same type are used. |
+| `property_build_area` | number \| null | Build area of the asset, m². Multiplies the price per m² for buildings. |
+| `property_land_area` | number \| null | Land area of the asset, m². Multiplies the price per m² for `Plot` and `Field`. |
+| `property_construction_year` | integer \| null | Construction year of the asset. |
+| `property_floor_number` | integer \| null | Floor of the asset. `0` when the asset had none. |
+| `property_building_floor_count` | integer \| null | Number of floors in the asset's building. |
+| `renovation_year` | integer \| null | Year the asset was renovated. In Greece a value restricts the evidence to renovated adverts; without one, renovated adverts are excluded. |
+| `road_access` | boolean | Whether the asset has road access. In Cyprus, plot and field reports only use transactions with the same road access. |
+| `objective_value` | number | Reserved for the asset's objective (tax-assessed) value in euros. The calculation doesn't set it, so it is normally `0`. |
+| `region`, `regional_unit`, `municipality`, `municipal_unit`, `neighborhood` | integer \| null | Ask Wire administrative-division IDs of the asset, the same IDs as on the asset. For Greece see [List regions](/api-reference/endpoint/regions), [List municipalities](/api-reference/endpoint/municipalities) and the other geography pages. |
+| `location_weight`, `date_weight`, `build_area_weight`, `land_area_weight`, `construction_year_weight`, `floor_number_weight`, `building_floor_count_weight`, `road_access_weight`, `zone_weight` | number | Weight of each factor in the similarity score, from 0 to 1. The weights in use normally sum to 1 (in the example: location 0.35, date 0.25, build area 0.25, construction year 0.15). |
+| `sale_listing_kinds` | array of strings | Market segments allowed in the sale pool. Default in Greece: `reo`, `foreclosure`, `sold_foreclosure`, `open_market`. Default in Cyprus: `transactions`, `open_market`. This records the filter last chosen; a recalculation rebuilds the pool, so `in_pool` on each comparable is the authoritative state. |
+| `rent_listing_kinds` | array of strings | Market segments allowed in the rent pool. Default in Greece: `open_market`, `reo`. Default in Cyprus: `open_market`. |
+| `listing_kinds` | array of strings | Deprecated combined list of segments. Use `sale_listing_kinds` and `rent_listing_kinds`. |
+| `sale_percentage_ranges`, `rent_percentage_ranges` | array of strings | Similarity bands allowed in the sale and rent pools: `above_90` (similarity above 0.9), `eighty_to_ninety`, `seventy_to_eighty`, `sixty_to_seventy`, `fifty_to_sixty`, `below_50` (0.5 or less). All six by default. |
+| `percentage_ranges` | array of strings | Deprecated combined list of bands. Use the sale and rent lists. |
+| `adjusted_price` | string (decimal) | Estimated sale price, euros: `adjusted_price_sqm` × `property_build_area` (× `property_land_area` for `Plot` and `Field`). `"0.0000"` when it can't be calculated. |
+| `price_sqm_range` | array of numbers | `[min, max]` sale price per m², euros: `adjusted_price_sqm` −10 % and +10 %. |
+| `price_range` | array of numbers | `[min, max]` sale price, euros: `price_sqm_range` × the same area as `adjusted_price`. |
+| `adjusted_rental_price` | string (decimal) | Estimated monthly rent, euros: the rent per m² × `property_build_area`. |
+| `rental_price_sqm_range`, `rental_price_range` | array of numbers | `[min, max]` monthly rent per m² and monthly rent, euros: −10 % and +10 % around the estimates. |
+| `adjusted_rental_yield` | string (decimal) | Gross annual yield as a fraction: `adjusted_rental_price` × 12 / `adjusted_price`. `"0.0579"` means 5.79 %. |
+| `rental_yield_range` | array of numbers | `[min, max]` gross annual yield **in percent** (not a fraction): lowest rent over highest price, and highest rent over lowest price. `[4.74, 7.08]` means 4.74 % to 7.08 %. |
+| `average_similarity` | string (decimal) | Mean `similarity` of the selected sale comparables, 0 to 1, two decimals. |
+| `sale_confidence_score`, `rent_confidence_score` | number | Confidence in the sale and rent estimates, 0 to 1: 0.6 × comparability (how similar the selected comparables are) + 0.2 × volume and diversity (how many selected comparables score 0.6 or more, and from how many segments) + 0.2 × price consistency (spread of their prices per m²). `0` when there is no usable evidence. |
+| `sale_selected_comparables_count`, `rent_selected_comparables_count` | integer | Number of selected comparables with a price per m², used in the sale and rent estimates. |
+| `sale_visualised_comparables_count`, `rent_visualised_comparables_count` | integer | Number of sale and rent comparables shown in the exported report. |
+| `initial_adjusted_price`, `initial_adjusted_rental_price`, `initial_adjusted_rental_yield`, `initial_average_similarity`, `initial_sale_confidence_score`, `initial_rent_confidence_score` | number | The same values as first calculated, kept so you can see what later edits changed. Plain numbers, not decimal strings. `initial_adjusted_rental_yield` is a fraction. |
+| `initial_price_range`, `initial_price_sqm_range`, `initial_rental_price_range`, `initial_rental_price_sqm_range` | array of numbers | The ranges as first calculated. Can hold fewer than two numbers on reports without a stored snapshot, because zero values are dropped. |
+| `initial_sale_comparables_count`, `initial_sale_visualised_comparables_count`, `initial_rent_comparables_count`, `initial_rent_visualised_comparables_count` | integer | The selected and visualised counts as first calculated. |
+| `initial_location_weight`, `initial_date_weight`, `initial_build_area_weight`, `initial_land_area_weight`, `initial_construction_year_weight`, `initial_floor_number_weight` | number | The similarity weights as first calculated. |
+| `statistics` | object | How many candidates were found per segment and similarity band. See the statistics object below. |
+| `adjacent_municipalities_pricing` | array of objects | Average price per m² in neighbouring municipalities. The current calculation doesn't fill it, so it is normally empty. See the object below. |
+
+### Statistics object
+
+`statistics` summarises the candidates found before selection.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `sale_stats`, `rent_stats` | object | Candidate counts for the sale and rent sides, keyed by segment: `total` (all segments) plus, in Greece, `open_market`, `reo`, `foreclosure` and `sold_foreclosure` for sale and `open_market` and `reo` for rent; in Cyprus, `transaction` and `open_market`, only when they have candidates. Each value is a segment object. Empty object while the report is `pending`. |
+| `radius`, `total_properties`, `total_houses`, `total_apartments`, `total_residential_properties`, `total_comparables` | number \| null | Legacy summary fields. Omitted on calculated reports; `null` while the report has no statistics. |
+
+### Segment statistics object
+
+Each value inside `sale_stats` and `rent_stats`.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `Listings` | string | Segment label: `Aggregate Totals`, `Open Market`, `Reo`, `Foreclosure`, `Sold Foreclosure` or `Transaction`. |
+| `Total_Comps` | integer | Number of candidates in the segment. |
+| `greater_than_90` | integer | Candidates with similarity 0.9 or more. |
+| `from_80_to_90`, `from_70_to_80`, `from_60_to_70`, `from_50_to_60` | integer | Candidates in each band, lower bound included (for example 0.8 up to but not including 0.9). |
+| `less_than_50` | integer | Candidates with similarity below 0.5. Normally `0`, because candidates scoring 0.5 or less are discarded. |
+
+### Adjacent municipality pricing object
+
+Each item of `adjacent_municipalities_pricing`.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Record ID. |
+| `similarity_report` | integer | The similarity report it belongs to. |
+| `municipality` | string | Name of the neighbouring municipality. |
+| `avg_price_sqm` | number | Average price per m² there, euros. |
+| `created_at`, `modified_at` | datetime | Record timestamps. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403` | No `Api-Token` header. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `404` | `page` is past the last page. | `{"detail": "Invalid page."}` |
+
+---
+
+## Related endpoints
+
+- [List similarity reports](/api-reference/endpoint/similarity-reports-list): your reports with full values, newest first.
+- [Get a similarity report](/api-reference/endpoint/similarity-reports-get): one report by ID.
+- [Get a slim similarity report (broken route)](/api-reference/endpoint/similarity-reports-slim-list): always returns `500`.
+- [List comparables](/api-reference/endpoint/comparables-list): the evidence behind a report, most similar first.
+- [List all comparables](/api-reference/endpoint/comparables-all): every pool comparable of a report in one response.
+- [Get a comparable](/api-reference/endpoint/comparables-get): one comparable by ID.
+- [Get a marketability report](/api-reference/endpoint/marketability-reports-get): the valuation document a similarity report feeds.
+- [List marketability reports](/api-reference/endpoint/marketability-reports-list): your valuation documents.
+- [Get one of your properties](/api-reference/endpoint/assets-get): the asset a report values.
+- [Export a marketability report](/api-reference/endpoint/marketability-export): the valuation as PDF or Word.

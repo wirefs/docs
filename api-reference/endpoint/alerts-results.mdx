@@ -1,0 +1,198 @@
+---
+title: "List an alert's latest results"
+description: "The properties that one of your alerts found on its latest run that found any, as they were at the time of the run."
+openapi: "GET /api/alerts/{id}/results/"
+---
+
+## Overview
+
+An [alert](/api-reference/endpoint/alerts-list) is a saved market search that Ask Wire re-runs on a schedule. Each run looks for properties that Ask Wire first recorded since the previous run, and stores the ones that match as a *run result*. This endpoint returns the properties of the alert's **most recent stored run**. Earlier runs are not available.
+
+A run that finds nothing stores no result. So when the alert's `last_run_result_count` on [Get an alert](/api-reference/endpoint/alerts-get) is `0`, this endpoint still returns the listings of an earlier run: the last one that found something.
+
+Each item is a snapshot of a market listing taken at run time, so prices and other details may have changed since. Each holds:
+
+- **Which listing**: `id`, `reference_id`, `url`, `source` and `source_type`.
+- **What it is**: `kind` (sale, rent and so on), `property_type`, `price`, `price_per_sqm`, `build_area`, `land_area` and `images`.
+- **Where it is**: `latitude`, `longitude`, `address`, and the names of its area in `admin_division_level_5_name_en` and `admin_division_level_6_name_en` (municipality and municipal unit in Greece, village and quarter in Cyprus).
+- **When it was seen**: `last_seen_at`, and `country`.
+
+Items differ by market:
+
+- **Greek alerts** return Ask Wire market properties. `id` is the integer property ID for [Retrieve a property](/api-reference/endpoint/get-by-id), and `reference_id` is the portal's own ID (for example `ghm:462228`) for [Retrieve a property by reference ID](/api-reference/endpoint/get-by-reference-id). Alerts match properties whether or not they are public, while both endpoints skip non-public ones, so they can return `404` for a result.
+- **Cyprus alerts** return Cypriot listings. `id` and `reference_id` both hold the listing ID (`lis-…`), and `url`, `address` and `source_type` are `null`, with `images` empty. No endpoint in this reference fetches a Cypriot listing by ID. [Search Cyprus listings](/api-reference/endpoint/cy-listings-search) covers the same listings by area and attributes.
+
+Results keep the order the run found them in: newest first, by when Ask Wire first recorded each property.
+
+### Scoping
+
+You can only read results of alerts owned by the user the token was issued to. An alert of another user returns `403`, and an unknown ID returns `404`. Results of an alert you deleted stay readable.
+
+---
+
+## When to use it
+
+- Show a user the new listings their alert or saved search found.
+- Build a digest of new market listings for an area, using the alert's schedule.
+- Pick listings to look at in full with [Retrieve a property](/api-reference/endpoint/get-by-id) (Greece).
+
+Use another endpoint when:
+
+- You want the alert's criteria, schedule or last-run count: [Get an alert](/api-reference/endpoint/alerts-get).
+- You want the current market, not what the last run found: [List properties](/api-reference/endpoint/get) or [Search Cyprus listings](/api-reference/endpoint/cy-listings-search).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Alert ID, from `id` in [List alerts](/api-reference/endpoint/alerts-list). |
+
+---
+
+## Query parameters
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `page` | integer or string | `1`, `2`, … or `all` | Page number, 1-based. Default `1`. `all` returns every listing of the run as a plain JSON array, with no pagination wrapper. |
+| `page_size` | integer | | Listings per page. Default `10`. Values of several hundred are accepted. |
+
+There are no filters and no ordering parameter. Unknown parameters are ignored.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/alerts/9/results/?page_size=50" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 for a Greek alert (`page_size=2`, lists shortened to one item):
+
+```json
+{
+  "count": 8,
+  "next": "http://pandora.ask-wire.com/api/alerts/9/results/?page=2&page_size=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 259218,
+      "url": "https://www.goldenhome.gr/property/view/462228?language=en",
+      "kind": "sale",
+      "price": 158000,
+      "images": [
+        "https://d30jx35fjxjw3y.cloudfront.net/images/full/0c95d2c556bf1d224fc8590c84e8cbf8ae245830.jpg"
+      ],
+      "source": "goldenhome",
+      "source_type": "open_market",
+      "address": "ABELOKIPI - ERITHROS",
+      "latitude": 37.994332,
+      "longitude": 23.77076,
+      "land_area": 300.0,
+      "build_area": 96.0,
+      "last_seen_at": "2025-01-30T01:46:02.680729+00:00",
+      "reference_id": "ghm:462228",
+      "price_per_sqm": 1646,
+      "property_type": "Apartment",
+      "admin_division_level_5_name_en": "Athens",
+      "admin_division_level_6_name_en": "Athens",
+      "country": null
+    }
+  ]
+}
+```
+
+This result was stored by an older run, so its `country` is `null`.
+
+A result item from a Cyprus alert, from the same day:
+
+```json
+{
+  "id": "lis-mMqfTbMGp",
+  "url": null,
+  "kind": "sale",
+  "price": 235000,
+  "images": [],
+  "source": "bazaraki",
+  "source_type": null,
+  "address": null,
+  "latitude": 34.9526,
+  "longitude": 33.6253,
+  "land_area": null,
+  "build_area": 100.0,
+  "last_seen_at": "2026-11-30T16:54:18.598405+00:00",
+  "reference_id": "lis-mMqfTbMGp",
+  "price_per_sqm": 2350,
+  "property_type": "apartment",
+  "admin_division_level_5_name_en": "Larnaka, Livadia",
+  "admin_division_level_6_name_en": null,
+  "country": "cyprus"
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Number of listings in the run. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The listings on this page. |
+
+### Result object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer \| string | Greece: the Ask Wire property ID (integer) at run time. Cyprus: the listing ID (`lis-…`). |
+| `reference_id` | string | Greece: the portal's own ID, prefixed with a short source code (for example `ghm:462228`). Cyprus: repeats `id`. |
+| `url` | string \| null | The listing on its source portal. `null` for Cyprus. |
+| `source` | string \| null | Portal or source the listing came from, for example `goldenhome` or `bazaraki`. |
+| `source_type` | string \| null | Greece: source category, for example `open_market`. `null` for Cyprus. |
+| `kind` | string \| null | Greece: the property's `listing_type` (`sale`, `rent` or `sold`), or `null` if it has none. Cyprus: `sale`, `rent`, `reo` or `foreclosure`. |
+| `property_type` | string \| null | Greece: capitalised type, for example `Apartment`. Cyprus: lowercase asset kind, for example `apartment`, `house` or `plot`. |
+| `price` | integer \| null | Asking price in euros, or the asking rent for a rental, with decimals dropped. |
+| `price_per_sqm` | integer \| null | Price per m² in euros, with decimals dropped. |
+| `build_area` | number \| null | Built area in m². |
+| `land_area` | number \| null | Land area in m². |
+| `images` | array of strings | Image URLs from the source. Empty for Cyprus. |
+| `latitude`, `longitude` | number \| null | WGS84 decimal degrees. |
+| `address` | string \| null | Address or area as the source published it. `null` for Cyprus. |
+| `admin_division_level_5_name_en` | string \| null | Greece: municipality name. Cyprus: village or municipality name, for example `Larnaka, Livadia`. |
+| `admin_division_level_6_name_en` | string \| null | Greece: municipal unit name. Cyprus: quarter name, or `null` outside quarters. |
+| `last_seen_at` | string \| null | When Ask Wire last saw the listing live, as of the run. ISO 8601 with a UTC offset. |
+| `country` | string \| null | `greece` or `cyprus`. `null` on results stored by older runs. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403` | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `403` | The alert belongs to another user. | `{"error": "You are not allowed to view this alert"}` |
+| `404` | No alert has this ID. | `{"detail": "No Alert matches the given query."}` |
+| `404` | `page` is past the last page. | `{"detail": "Invalid page."}` |
+
+---
+
+## Related endpoints
+
+- [Get an alert](/api-reference/endpoint/alerts-get): the alert's criteria, schedule and last-run count.
+- [List alerts](/api-reference/endpoint/alerts-list): all your alerts.
+- [Retrieve a property](/api-reference/endpoint/get-by-id) and [Retrieve a property by reference ID](/api-reference/endpoint/get-by-reference-id): the current record of a Greek result.
+- [Search Cyprus listings](/api-reference/endpoint/cy-listings-search): Cypriot listings by area and attributes.

@@ -1,0 +1,255 @@
+---
+title: "List Greek companies"
+description: "Businesses from the Greek General Commercial Registry (GEMI), with tax ID, activity codes, status, address and location."
+openapi: "GET /api/companies/"
+---
+
+## Overview
+
+Returns companies from GEMI (*Γενικό Εμπορικό Μητρώο*), the Greek General Commercial Registry, which is the official register of businesses in Greece. Each record is one registered business, identified by its GEMI number (`ar_gemi`) and tax ID (`afm`). The register covers every sector, not only real estate: construction firms and developers sit next to car rental firms and shops. On 1 December 2026 it held 1,772,880 companies.
+
+Ask Wire syncs the register from GEMI's open data on the Greek Business Portal (businessportal.gr), geocodes each company's registered address (OpenStreetMap first, Google Maps for the rest), and places the result in the [Greek administrative hierarchy](/api-reference/endpoint/gr-transactions-list#greek-administrative-hierarchy). It also records whether the Business Portal holds published financial statements for the company.
+
+Each company holds:
+
+- **Identity**: `ar_gemi` (GEMI number), `afm` (tax ID, *ΑΦΜ*), `name`, `legal_type` (for example `ΑΕ`, `ΕΠΕ`, `ΙΚΕ`), `status`, `incorporation_date`, `last_status_change` and a link to its public page (`business_portal_url`).
+- **Activity**: the primary activity code `kad` with `kad_description`, the `secondary_kads`, and the company's stated `objective`. Activity codes (*ΚΑΔ*) are 8-digit Greek codes based on the EU NACE classification; for example, `41000000` is construction of residential and non-residential buildings.
+- **Contact and address**: `street`, `street_number`, `city`, `zip_code`, `phone`, `email` and `website`, as registered.
+- **Location**: `latitude` and `longitude` from geocoding the address, with quality fields (`geocoding_class`, `geocoding_type`, `geocoding_source`, `geocoding_status`, `valid_zip_code`), and the `region`, `regional_unit`, `municipality`, `municipal_unit` and `neighborhood` IDs that contain the point.
+- **Financial statements**: `has_financial_data`, `latest_financial_date` and `balance_sheet_ixbrl_url`.
+
+### Companies and sellers
+
+Companies aren't linked to [sellers](/api-reference/endpoint/sellers). A seller is whoever publishes a property on a portal, and its record carries no GEMI number or tax ID. To check whether an agency is a registered company, look it up here by its exact registered name or, better, its tax ID, and treat a name match as unconfirmed. In the same way, the owner names on [building permits](/api-reference/endpoint/building-permits-list) (`legal_entity_name`) aren't linked to companies.
+
+### Who can see what
+
+The register is public data and isn't scoped to your organisation: every caller with access sees every company. Your token's account needs the `can_view_biz_company` permission, or every request returns `403`.
+
+---
+
+## When to use it
+
+- Look up a company by tax ID (`afm`) or GEMI number (`ar_gemi`): its registered name, legal form, status, activity and address.
+- List the companies in a municipality with a given primary activity, for example construction firms (`kad=41000000`) in Athens (`municipality=112`).
+- Check whether a counterparty is active and when its status last changed.
+- Find which companies have published financial statements, and the period of the latest ones.
+
+Use another endpoint for nearby needs:
+
+- [Get a Greek company](/api-reference/endpoint/companies-get) when you already have the Ask Wire `id`.
+- [List sellers](/api-reference/endpoint/sellers) for the agencies, banks and owners behind property listings.
+- [List Cyprus project developers](/api-reference/endpoint/cy-project-developers) for developers of new projects in Cyprus.
+- [List Greek building permits](/api-reference/endpoint/building-permits-list) for who is building where in Greece.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+All filters are exact matches and combine with AND. There is no partial or case-insensitive name search: `name` must be the full registered name, character for character. Unknown parameters are ignored, so a misspelt filter returns every company.
+
+Always filter. An unfiltered request counts the whole register and took about 40 seconds in testing; a lookup by `afm` takes under a second.
+
+### Pagination
+
+| Parameter   | Type    | Values / format | Description |
+| ----------- | ------- | --------------- | ----------- |
+| `page`      | integer \| `all` | `1`, `2`, … or `all` | Page number, 1-based. `page=all` turns pagination off and returns every match as a plain JSON array. Use it only with narrow filters. |
+| `page_size` | integer | Default `10` | Results per page. |
+
+### Identity and activity
+
+| Parameter | Type | Values / format | Description |
+| --------- | ---- | --------------- | ----------- |
+| `ids` | string | Comma-separated Ask Wire IDs, for example `1680143,3851836` | Only these companies. |
+| `id` | integer | Ask Wire ID | One company. |
+| `afm` | string | Tax ID, for example `803453475` | Exact match. |
+| `ar_gemi` | string | GEMI number, for example `197212904000` | Exact match. |
+| `name` | string | Full registered name | Exact, case-sensitive match. |
+| `legal_type` | string | For example `ΑΕ`, `ΕΠΕ`, `ΙΚΕ`, `Κοινοπραξία` | Exact match on the legal form, in Greek. |
+| `status` | string | For example `Ενεργή` | Exact match on the registry status, in Greek. |
+| `kad` | string | 8-digit activity code, for example `41000000` | Exact match on the **primary** activity code only. Secondary codes can't be filtered. |
+| `kad_description` | string | Greek text | Exact match on the primary activity description. |
+| `incorporation_date`, `last_status_change`, `latest_financial_date` | date | `YYYY-MM-DD` | Exact date match. |
+| `has_financial_data` | boolean | `true`, `false` | Only companies with (or without) published financial statements. |
+
+### Location and address
+
+| Parameter | Type | Values / format | Description |
+| --------- | ---- | --------------- | ----------- |
+| `region`, `regional_unit`, `municipality`, `municipal_unit`, `neighborhood` | integer | Division `id` | Only companies located in this division. An ID that doesn't exist returns `400`. Many companies have only some levels filled (for example a `municipality` but no `municipal_unit`), so filter on the broadest level you need. |
+| `city`, `street`, `street_number`, `zip_code` | string | As registered | Exact match on the registered address. `city` is stored in Greek capitals, often in the genitive (for example `ΠΟΛΙΧΝΗΣ`). |
+| `phone`, `email`, `website` | string | As registered | Exact match on contact details. |
+| `geocoding_class` | string | `point`, `road`, `approximation`, `postal_code_center`, `invalid` | Precision class of the coordinates. Other values return `400`. |
+| `geocoding_source` | string | `open_street_maps`, `google_maps` | Geocoder used. |
+| `geocoding_type` | string | `rooftop`, `range_interpolated`, `geometric_center`, `approximate`, `building`, `place`, … | Geocoder result type. Only the values Ask Wire's model lists are accepted; some values found in the data, such as `town` or `bank`, return `400`. |
+| `geocoding_status` | string | `to_be_processed`, `address_standardized`, `incomplete_address`, `geocoded_with_osm`, `geocoded_processed`, `geocoded_with_google` | Geocoding pipeline step. Some records store a label instead (for example `Geocoded with OSM`), and those can't be filtered. |
+| `latitude`, `longitude` | number | WGS84 | Exact match on coordinates. |
+| `address_qa`, `valid_zip_code`, `include_in_geojson_export` | boolean | `true`, `false` | Filter on Ask Wire's data-quality flags. |
+
+Other fields (`revenue`, `balance_sheet_ixbrl_url`, `business_portal_url`, `geocoded_at`, `created_at`, `modified_at`) also accept an exact value.
+
+### Ordering
+
+Results come newest first by `created_at`, the time Ask Wire added the company. There is no ordering parameter.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/companies/?afm=803453475" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (lists shortened to two items, long text truncated with `…`, phone and email replaced with placeholders):
+
+```json
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 3851836,
+      "secondary_kads": [
+        {
+          "id": "77110000",
+          "descr": "ΕΝΟΙΚΙΑΣΗ ΚΑΙ ΕΚΜΙΣΘΩΣΗ ΑΥΤΟΚΙΝΗΤΩΝ ΚΑΙ ΕΛΑΦΡΩΝ ΜΗΧΑΝΟΚΙΝΗΤΩΝ ΟΧΗΜΑΤΩΝ"
+        },
+        {
+          "id": "77390900",
+          "descr": "ΥΠΗΡΕΣΙΕΣ ΕΝΟΙΚΙΑΣΗΣ ΚΑΙ ΧΡΗΜΑΤΟΔΟΤΙΚΗΣ ΜΙΣΘΩΣΗΣ ΑΛΛΩΝ ΜΗΧΑΝΩΝ ΚΑΙ ΕΞΟΠΛΙΣΜΟΥ ΧΩΡΙΣ ΧΕΙΡΙΣΤΗ ΚΑΙ ΥΛΙΚΩΝ ΑΓΑΘΩΝ Π.Δ.Κ.Α."
+        }
+      ],
+      "objective": "77120000 - ΕΝΟΙΚΙΑΣΗ ΚΑΙ ΕΚΜΙΣΘΩΣΗ ΦΟΡΤΗΓΩΝ, 46712105 - ΧΟΝΔΡΙΚΟ ΕΜΠΟΡΙΟ ΜΕΤΑΧΕΙΡΙΣΜΕΝΩΝ ΦΟΡΤΗΓΩΝ ΑΥΤΟΚΙΝΗΤΩΝ,…",
+      "created_at": "2026-11-10T06:57:15.799807Z",
+      "modified_at": "2026-11-10T07:40:32.964698Z",
+      "ar_gemi": "197212904000",
+      "afm": "803453475",
+      "name": "EASY WAY RENTALS ΜΟΝΟΠΡΟΣΩΠΗ Ι.Κ.Ε.",
+      "legal_type": "ΙΚΕ",
+      "status": "Ενεργή",
+      "website": null,
+      "kad": "77120000",
+      "kad_description": "ΕΝΟΙΚΙΑΣΗ ΚΑΙ ΕΚΜΙΣΘΩΣΗ ΦΟΡΤΗΓΩΝ",
+      "city": "ΠΟΛΙΧΝΗΣ",
+      "street": "λεωφορος ανδρεα παπανδρεου & ατταλου",
+      "street_number": "255",
+      "zip_code": "56532",
+      "latitude": 40.66242422431635,
+      "longitude": 22.959439807213517,
+      "revenue": null,
+      "phone": "2100000000",
+      "email": "info@example.gr",
+      "incorporation_date": "2026-11-03",
+      "last_status_change": "2026-11-03",
+      "latest_financial_date": null,
+      "has_financial_data": false,
+      "balance_sheet_ixbrl_url": null,
+      "business_portal_url": "https://publicity.businessportal.gr/company/197212904000",
+      "address_qa": true,
+      "geocoding_class": "postal_code_center",
+      "geocoding_type": null,
+      "geocoding_source": "open_street_maps",
+      "geocoded_at": "2026-11-05T08:44:51Z",
+      "geocoding_status": "geocoded_processed",
+      "valid_zip_code": true,
+      "include_in_geojson_export": false,
+      "regional_unit": 32,
+      "region": 2,
+      "municipality": 333,
+      "municipal_unit": 1316,
+      "neighborhood": null
+    }
+  ]
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of results across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The companies on this page. |
+
+With `page=all`, the response is the plain array of companies instead.
+
+### Company object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Ask Wire company ID. |
+| `ar_gemi` | string | GEMI registration number. Unique. |
+| `afm` | string \| null | Greek tax ID (*ΑΦΜ*). |
+| `name` | string \| null | Registered name, in the registry's spelling (often Greek capitals). |
+| `legal_type` | string \| null | Legal form, in Greek, for example `ΑΕ` (société anonyme), `ΕΠΕ` (limited liability company), `ΙΚΕ` (private company) or `Κοινοπραξία` (joint venture). |
+| `status` | string \| null | Registry status, in Greek, for example `Ενεργή` (active). Other values mark companies that are no longer active, such as dissolved ones. |
+| `incorporation_date` | date \| null | Date the company was registered. |
+| `last_status_change` | date \| null | Date of the last status change in the registry. |
+| `business_portal_url` | string \| null | The company's public page on the Greek Business Portal. |
+| `kad` | string \| null | Primary activity code (*ΚΑΔ*), 8 digits. |
+| `kad_description` | string \| null | Description of the primary activity, in Greek. |
+| `secondary_kads` | array | Secondary activity codes, as [activity objects](#activity-object). Can repeat the same code. Empty when there are none. |
+| `objective` | string \| null | The company's stated objects (*σκοπός*), as registered. For newer companies this is a comma-separated list of activity codes and descriptions; for older ones it is free text. Can be long. |
+| `street`, `street_number`, `city`, `zip_code` | string \| null | Registered address. `street_number` is sometimes `0`. |
+| `phone`, `email`, `website` | string \| null | Registered contact details. |
+| `latitude`, `longitude` | number \| null | Geocoded location of the registered address, WGS84 decimal degrees. Check `geocoding_class` before relying on it. |
+| `geocoding_class` | string \| null | Precision of the coordinates: `point`, `road`, `approximation`, `postal_code_center` (placed at the centre of the postal code area) or `invalid`. Treat `postal_code_center`, `approximation` and `invalid` as approximate. |
+| `geocoding_type` | string \| null | The geocoder's result type, for example `rooftop`, `place`, `town` or `building`. |
+| `geocoding_source` | string \| null | `open_street_maps` or `google_maps`. |
+| `geocoding_status` | string \| null | Geocoding pipeline step, for example `geocoded_with_osm`, `geocoded_with_google`, `geocoded_processed`, `incomplete_address` or `to_be_processed`. Some records hold a label instead, such as `Geocoded with OSM` or `Geocoding Processed`. |
+| `geocoded_at` | datetime \| null | When the address was geocoded. |
+| `valid_zip_code` | boolean \| null | `true` when the registered postal code matches the geocoded one. |
+| `address_qa` | boolean | `true` once Ask Wire has standardised and geocoded the address. |
+| `include_in_geojson_export` | boolean | Ask Wire internal flag for its map export. |
+| `region`, `regional_unit`, `municipality`, `municipal_unit`, `neighborhood` | integer \| null | IDs of the [administrative divisions](/api-reference/endpoint/locate) containing the coordinates. Often only some levels are filled. |
+| `has_financial_data` | boolean \| null | `true` when the Business Portal holds published financial statements, `false` when it doesn't, `null` when not checked yet. |
+| `latest_financial_date` | date \| null | End date of the latest financial period with a published balance sheet or auditors' report. |
+| `balance_sheet_ixbrl_url` | string \| null | Link to that period's balance sheet in iXBRL format, when available. |
+| `revenue` | number \| null | Revenue in euros, when the source provides it. Usually `null`. |
+| `created_at`, `modified_at` | datetime | When Ask Wire added and last updated the company. |
+
+### Activity object
+
+| Field   | Type   | Description |
+| ------- | ------ | ----------- |
+| `id`    | string | 8-digit activity code (*ΚΑΔ*). |
+| `descr` | string | Description of the activity, in Greek. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400` | A choice filter has a value outside its list. | `{"geocoding_type": ["Select a valid choice. town is not one of the available choices."]}` |
+| `400` | A division filter is not an existing division ID. | `{"municipality": ["Select a valid choice. That choice is not one of the available choices."]}` |
+| `403` | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is invalid, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `403` | The account doesn't have company register access. | `{"detail": "Don't have permission"}` |
+| `404` | `page` is past the last page. | `{"detail": "Invalid page."}` |
+
+---
+
+## Related endpoints
+
+- [Get a Greek company](/api-reference/endpoint/companies-get): one company by `id`.
+- [List sellers](/api-reference/endpoint/sellers): the publishers of property listings (not linked to companies).
+- [Locate a coordinate](/api-reference/endpoint/locate), [List municipalities](/api-reference/endpoint/municipalities): IDs for the location filters.
+- [List Greek building permits](/api-reference/endpoint/building-permits-list): construction activity, with owner names.

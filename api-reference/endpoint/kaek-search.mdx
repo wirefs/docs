@@ -1,0 +1,110 @@
+---
+title: "Search a parcel by KAEK"
+description: "Look up a Greek cadastral parcel by its KAEK code and get its area and boundary."
+openapi: "GET /api/geocoding/kaek-search/"
+---
+
+## Overview
+
+Returns the Greek land parcel identified by a *KAEK*, with its area and its boundary. A KAEK (Κωδικός Αριθμός Εθνικού Κτηματολογίου) is the code the Hellenic Cadastre gives each land parcel in Greece: a 12-digit string such as `051165710002` that identifies the same plot across Greek public records.
+
+Each response holds:
+
+- **Which parcel**: `kaek`, echoing the code you searched.
+- **How big it is**: `area`, the parcel's land area in square metres.
+- **Where it is**: `geometry`, the parcel boundary as GeoJSON (usually a `MultiPolygon`) in WGS84, `[longitude, latitude]` order. It comes back as a JSON-encoded **string**, so parse it before use.
+
+The parcels come from cadastral data that Ask Wire loaded into its own database, not from a live call to the cadastre. That data does not cover all of Greece. A real KAEK can return `404` because the parcel isn't in Ask Wire's copy. In testing on 1 December 2026, a Piraeus parcel was found, while parcels in central Athens and Thessaloniki were not.
+
+The parcel record is reference data. Every caller gets the same answer, regardless of organisation. Ask Wire caches successful responses for 15 minutes.
+
+### Where KAEKs come from
+
+- [Geocode an address](/api-reference/endpoint/geocode-address) with `kaek=true` returns the KAEK at an address.
+- [Get map layer data for a point](/api-reference/endpoint/layer-properties) with `layer=parcels` returns the KAEK at a coordinate.
+- [Get GIS layer data for a point](/api-reference/endpoint/gis-layers) with `layer=parcel` returns the KAEK with the cadastre's record of the parcel.
+- [List Greek building permits](/api-reference/endpoint/building-permits-list) records the KAEK a permit was issued for. Pass a KAEK there as `kaek` to find permits on the same plot.
+
+---
+
+## When to use it
+
+- "Draw the plot with KAEK 051165710002 on a map." Parse `geometry` and plot it.
+- "How large is this plot?" Read `area`.
+- "Where is this KAEK?" Take a point inside the returned boundary, then pass it to the coordinate-based endpoints.
+
+Use something else when:
+
+- You have coordinates and want the parcel's details: [Get GIS layer data for a point](/api-reference/endpoint/gis-layers) with `layer=parcel` covers all of Greece and also returns the cadastre's main use, area and perimeter.
+- This endpoint returns `404` for a KAEK you know is real: the parcel isn't in Ask Wire's copy. If you have the property's address or coordinates, use the GIS `parcel` layer instead. Ask Wire has no other endpoint that finds a parcel's location from its KAEK alone.
+- The property is in Cyprus: Cypriot parcels use the Land Registry system. Use [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel) or [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Query parameters
+
+| Parameter   | Type   | Required | Values/format | Description |
+| ----------- | ------ | -------- | ------------- | ----------- |
+| `kaek_code` | string | Yes      | Up to 255 characters, for example `051165710002` | KAEK to look up. Exact match on the whole code, so send it exactly as the other endpoints return it: 12 digits, no spaces or dashes, leading zeros kept. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/geocoding/kaek-search/?kaek_code=051165710002" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (geometry string shortened):
+
+```json
+{
+  "kaek": "051165710002",
+  "area": 2622.01277577,
+  "geometry": "{ \"type\": \"MultiPolygon\", \"coordinates\": [ [ [ [ 23.646646946735352, 37.943946293143682 ], [ 23.647350450286172, 37.94356937828195 ], … ] ] ] }"
+}
+```
+
+### Parcel object
+
+| Field      | Type   | Description |
+| ---------- | ------ | ----------- |
+| `kaek`     | string | The parcel's KAEK. |
+| `area`     | number | Land area of the parcel in m², as recorded in the cadastral source data. |
+| `geometry` | string | The parcel boundary as a GeoJSON geometry serialised to a string. Parse it as JSON to get `{ "type": "MultiPolygon", "coordinates": [...] }`. Coordinates are WGS84 `[longitude, latitude]` pairs. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400`  | `kaek_code` is missing. | `{"kaek_code": ["This field is required."]}` |
+| `400`  | `kaek_code` is empty. | `{"kaek_code": ["This field may not be blank."]}` |
+| `403`  | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403`  | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `404`  | No parcel with this KAEK is in Ask Wire's parcel data, or it has no stored boundary. | `{"error": "KAEK not found"}` |
+| `500`  | The lookup failed unexpectedly. | `{"error": "An error occurred while processing your request"}` |
+
+---
+
+## Related endpoints
+
+- [Geocode an address](/api-reference/endpoint/geocode-address): get the KAEK for an address.
+- [Get map layer data for a point](/api-reference/endpoint/layer-properties): KAEK, zoning and risk data for coordinates.
+- [Get GIS layer data for a point](/api-reference/endpoint/gis-layers): the cadastre's parcel record for coordinates.
+- [List Greek building permits](/api-reference/endpoint/building-permits-list): permits filtered by `kaek`.
+- [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel): the Cypriot equivalent.

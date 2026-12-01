@@ -1,0 +1,797 @@
+---
+title: "Get a marketability report"
+description: "One valuation report in full: estimated value and rent, the comparable analysis, the property as valued, zoning, nearby amenities and the asset itself."
+openapi: "GET /api/marketability-report/{id}/"
+---
+
+## Overview
+
+A *marketability report* is Ask Wire's valuation of one of your assets. It estimates what the property is worth and what it would rent for. It says how confident that estimate is and how easily the property would sell, and it adds context about the location and the planning rules. This endpoint returns one report with everything Ask Wire holds for it:
+
+- **The valuation**: `similarity_report` holds the comparable analysis. It gives the estimated value (`adjusted_price`) and value per m² (`adjusted_price_sqm`) with a ±10% range, the estimated monthly rent and gross yield, confidence scores, the similarity weights used, and how many comparables were found and used.
+- **The property as valued**: the `property_*` fields, address, coordinates and place hierarchy, copied from the asset when the report is generated.
+- **The asset**: `asset` is the full asset record, as returned by [Get one of your properties](/api-reference/endpoint/assets-get).
+- **Market context**: `pricing_liquidity_score` and `pricing_hotness_score`, AI-written descriptions in English and Greek, nearby amenities in `points_of_interest`, and planning rules in `zoning_data` and the `zoning_*` fields.
+- **Workflow**: `status`, and `marketability_report_task_id` for the analyst's review task.
+
+How it links to other resources:
+
+- The asset's `marketability_report_id` (in [List your properties](/api-reference/endpoint/assets-list) and [Get one of your properties](/api-reference/endpoint/assets-get)) is the `id` you pass here. It points to the asset's newest report. An asset valued more than once also has older reports.
+- `similarity_report.id` opens the analysis in [Get a similarity report](/api-reference/endpoint/similarity-reports-get). Pass it as `similarity_report_id` to [List comparables](/api-reference/endpoint/comparables-list) to see each comparable with its price and similarity. This endpoint never includes the comparables themselves.
+- `id` renders the report as a PDF or Word document with [Export a marketability report](/api-reference/endpoint/marketability-export).
+- `marketability_report_task_id` is the review task. A report requested through a valuation order has its task in that order (see [List valuation orders](/api-reference/endpoint/valuation-orders-list)).
+
+The endpoint also edits and deletes reports in the Ask Wire app, but an API token may only read. `PATCH` or `DELETE` with an `Api-Token` returns `403` with `{"detail": "API tokens can only read this resource."}`.
+
+### Which reports you see
+
+Your API token belongs to one Ask Wire user, and that user's access decides which reports you see:
+
+- Only reports of your organisation, and never deleted ones.
+- If the user has the default **Agent** report access level, only reports that user created, reports whose review task is assigned to them, and reports with neither a creator nor an assignee.
+- If the user is an **Admin** or **Manager**, every report of the organisation.
+
+A report outside this scope behaves exactly like one that doesn't exist. Assets aren't restricted this way, so an asset's `marketability_report_id` can point to a report that returns `404` for an Agent's token.
+
+### Report status
+
+`status` tells you how far the report has progressed:
+
+| Status      | Meaning |
+| ----------- | ------- |
+| `created`   | Ask Wire is generating the report: searching comparables, calculating the value and writing the descriptions. Figures and texts can be missing or partial. A report that stays `created` didn't finish generating. |
+| `draft`     | Generation finished. The valuation and texts are in place, and an analyst can still review and adjust them in the Ask Wire app. |
+| `completed` | The report's review task was approved, by an analyst or automatically for some clients. The valuation is final. Ask Wire then keeps only the comparables that were selected or shown in the report. |
+| `discarded` | Reserved. Deleting a report hides it from the API instead, so you won't normally see this value. |
+
+The review task has its own, finer status (`not_started`, `in_progress`, `draft`, `ready_for_review`, `in_review`, `approved`, `on_hold`, `cancelled`). It isn't part of the report: read it from the asset's `marketability_report_task_status` in [List your properties](/api-reference/endpoint/assets-list) or [List your properties in compact form](/api-reference/endpoint/assets-slim).
+
+---
+
+## When to use it
+
+- "What is this property worth?" Read `similarity_report.adjusted_price`, `price_range` and `adjusted_price_sqm`.
+- "What would it rent for, and at what yield?" Read `adjusted_rental_price` (monthly), and `adjusted_rental_yield` (a fraction) or `rental_yield_range` (percent).
+- "How reliable is the estimate?" Read `sale_confidence_score`, `average_similarity`, the comparable counts and `statistics`.
+- "Is the valuation final?" Check that `status` is `completed`.
+- "How easily would it sell, and how active is the area?" Read `pricing_liquidity_score` and `pricing_hotness_score`.
+- "What may be built on the plot?" Read the `zoning_*` fields.
+- "What is nearby?" Read `points_of_interest`, with distances, and `nearest_pois_description`.
+- Reuse the report's descriptions in your own documents or CRM.
+
+Use another endpoint when:
+
+- You need many reports: [List marketability reports](/api-reference/endpoint/marketability-reports-list) returns the same content page by page.
+- You only need the status, property details and texts: [Get a marketability report summary](/api-reference/endpoint/marketability-reports-slim-get) is lighter.
+- You need each comparable: [List comparables](/api-reference/endpoint/comparables-list) with `similarity_report_id`.
+- You need a document to send: [Export a marketability report](/api-reference/endpoint/marketability-export).
+- You need to find which assets have a report, or filter them by report status: [List your properties in compact form](/api-reference/endpoint/assets-slim).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Report ID: the asset's `marketability_report_id`, or `id` from [List marketability reports](/api-reference/endpoint/marketability-reports-list). |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/marketability-report/8530/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (descriptions cut to their first sentence, `statistics` and `points_of_interest` shortened, `asset` shortened to its key fields, IDs anonymised):
+
+```json
+{
+  "id": 8530,
+  "similarity_report": {
+    "id": 13430,
+    "created_at": "2026-07-31T10:11:29.753855Z",
+    "modified_at": "2026-07-31T10:11:37.108038Z",
+    "asset": 2021801,
+    "client_id": "cln-XXXXXXXXX",
+    "kind": "sale",
+    "version": "1.0",
+    "status": "completed",
+    "property_address": "Agoniston Street 4, 151 21 Pefki, Greece",
+    "property_type": "Apartment",
+    "property_build_area": 100.0,
+    "property_construction_year": 1990,
+    "property_floor_number": 1,
+    "objective_value": 0.0,
+    "location_weight": 0.3,
+    "date_weight": 0.15,
+    "land_area_weight": 0.0,
+    "build_area_weight": 0.25,
+    "zone_weight": 0.0,
+    "construction_year_weight": 0.2,
+    "floor_number_weight": 0.1,
+    "adjacent_municipalities_pricing": [],
+    "price_range": [
+      253202.43492,
+      309469.64268
+    ],
+    "price_sqm_range": [
+      2532.0243492,
+      3094.6964268
+    ],
+    "rental_price_range": [
+      934.2629999999999,
+      1141.877
+    ],
+    "rental_price_sqm_range": [
+      9.34263,
+      11.41877
+    ],
+    "rental_yield_range": [
+      3.62,
+      5.41
+    ],
+    "statistics": {
+      "sale_stats": {
+        "total": {
+          "Listings": "Aggregate Totals",
+          "Total_Comps": 324,
+          "greater_than_90": 2,
+          "from_80_to_90": 6,
+          "from_70_to_80": 39,
+          "from_60_to_70": 109,
+          "from_50_to_60": 168,
+          "less_than_50": 0
+        },
+        "open_market": {
+          "Listings": "Open Market",
+          "Total_Comps": 266,
+          "greater_than_90": 2,
+          "from_80_to_90": 6,
+          "from_70_to_80": 30,
+          "from_60_to_70": 87,
+          "from_50_to_60": 141,
+          "less_than_50": 0
+        }
+      },
+      "rent_stats": {
+        "total": {
+          "Listings": "Aggregate Totals",
+          "Total_Comps": 32,
+          "greater_than_90": 0,
+          "from_80_to_90": 0,
+          "from_70_to_80": 10,
+          "from_60_to_70": 12,
+          "from_50_to_60": 10,
+          "less_than_50": 0
+        },
+        "open_market": {
+          "Listings": "Open Market",
+          "Total_Comps": 31,
+          "greater_than_90": 0,
+          "from_80_to_90": 0,
+          "from_70_to_80": 10,
+          "from_60_to_70": 12,
+          "from_50_to_60": 9,
+          "less_than_50": 0
+        }
+      }
+    },
+    "adjusted_price": 281336.0388,
+    "average_similarity": "0.83",
+    "run_configuration": {
+      "radius": 2
+    },
+    "sale_confidence_score": 0.87,
+    "rent_confidence_score": 0.85,
+    "adjusted_rental_price": "1038.0700",
+    "adjusted_rental_yield": "0.0443",
+    "adjusted_price_sqm": "2813.3604",
+    "rental_adjusted_price_sqm": "10.3807",
+    "initial_sale_comparables_count": 10,
+    "initial_sale_visualised_comparables_count": 10,
+    "initial_rent_comparables_count": 10,
+    "initial_rent_visualised_comparables_count": 10,
+    "initial_price_sqm_range": [
+      2532.0243492,
+      3094.6964268
+    ],
+    "initial_price_range": [
+      253202.43492,
+      309469.64268
+    ],
+    "initial_adjusted_price": 281336.0388,
+    "initial_adjusted_rental_price": 1038.07,
+    "initial_adjusted_rental_yield": 0.044277441500679866,
+    "initial_average_similarity": 0.834,
+    "initial_sale_confidence_score": 0.87,
+    "initial_rent_confidence_score": 0.85,
+    "initial_rental_price_sqm_range": [
+      9.34263,
+      11.41877
+    ],
+    "initial_rental_price_range": [
+      934.2629999999999,
+      1141.877
+    ],
+    "initial_location_weight": 0.3,
+    "initial_date_weight": 0.15,
+    "initial_build_area_weight": 0.25,
+    "initial_land_area_weight": 0.0,
+    "initial_construction_year_weight": 0.2,
+    "initial_floor_number_weight": 0.1,
+    "initial_rental_yield_range": [
+      3.62,
+      5.41
+    ],
+    "comparables": [],
+    "sale_selected_comparables_count": 10,
+    "sale_visualised_comparables_count": 10,
+    "rent_selected_comparables_count": 10,
+    "rent_visualised_comparables_count": 10,
+    "listing_kinds": [
+      "reo",
+      "foreclosure",
+      "sold_foreclosure",
+      "open_market"
+    ],
+    "sale_listing_kinds": [
+      "reo",
+      "foreclosure",
+      "sold_foreclosure",
+      "open_market"
+    ],
+    "rent_listing_kinds": [
+      "open_market",
+      "reo"
+    ],
+    "percentage_ranges": [
+      "above_90",
+      "eighty_to_ninety",
+      "seventy_to_eighty",
+      "sixty_to_seventy",
+      "fifty_to_sixty",
+      "below_50"
+    ],
+    "sale_percentage_ranges": [
+      "above_90",
+      "eighty_to_ninety",
+      "seventy_to_eighty",
+      "sixty_to_seventy",
+      "fifty_to_sixty",
+      "below_50"
+    ],
+    "rent_percentage_ranges": [
+      "above_90",
+      "eighty_to_ninety",
+      "seventy_to_eighty",
+      "sixty_to_seventy",
+      "fifty_to_sixty",
+      "below_50"
+    ]
+  },
+  "points_of_interest": [
+    {
+      "name": {
+        "en": "1st Pefki Kindergarten",
+        "el": "1ο Νηπιαγωγείο Πεύκης"
+      },
+      "distance": "0.18",
+      "latitude": 38.058408,
+      "longitude": 23.790141,
+      "place_type": "kindergarden",
+      "selected": true,
+      "id": 123963
+    },
+    {
+      "name": {
+        "en": "Park",
+        "el": "Πάρκο"
+      },
+      "distance": "0.19",
+      "latitude": 38.05817018,
+      "longitude": 23.79025545,
+      "place_type": "park",
+      "selected": true,
+      "id": 123964
+    }
+  ],
+  "property_description": {
+    "en": "Located at Agoniston Street 4, 151 21 Pefki, Greece, in the municipality of Lykovrysi-Pefki, this freehold apartment has a built area of 100m², is on the first floor, and was constructed in 1990. …",
+    "el": "Το ακίνητο βρίσκεται στην οδό Αγωνιστή 4, 151 21 Πεύκη, Ελλάδα, στον δήμο Λυκόβρυσης-Πεύκης, είναι ιδιόκτητο, έχει συνολικό εμβαδόν 100μ², βρίσκεται στον πρώτο όροφο και κατασκευάστηκε το 1990. …"
+  },
+  "neighborhood_description": {},
+  "nearest_pois_description": {
+    "en": "The property is in a residential neighbourhood of Pefki with local streets providing access to wider arterial routes; …",
+    "el": "Το ακίνητο βρίσκεται σε μια κατοικημένη γειτονιά της Πεύκης, με τοπικούς δρόμους που προσφέρουν πρόσβαση σε ευρύτερους αρτηριακούς δρόμους. …"
+  },
+  "ref_asset_id": "Test Apartment",
+  "property_build_area": "100.00",
+  "property_basement_area": null,
+  "property_land_area": null,
+  "property_covered_veranda_area": null,
+  "property_uncovered_veranda_area": null,
+  "zoning_building_block_no": "78978",
+  "zoning_planning_zone_domain": null,
+  "zoning_building_coefficient": null,
+  "zoning_coverage_ratio": "For deviations, coverage of up to 100 square meters is allowed, provided it does not exceed 0.8 of the total area of the plot.",
+  "zoning_max_height": 17.0,
+  "zoning_max_no_of_floors": null,
+  "zoning_land_use": "Residential zones",
+  "zoning_fek": "126/Α/1948-05-07",
+  "zoning_fek_file": "http://epoleodomia.terra.gr/FEK/068478FT000126XXA-1948.pdf",
+  "zoning_valid_date": null,
+  "zoning_study_title": "Περί εγκρίσεως του ρυμοτομικού σχεδίου του Συνοικισμού χηρών και ορφανών πολεμικής περιόδου 1940 - 1945 εν Αμαρουσίω",
+  "zoning_pe_code": "-",
+  "zoning_decision_type": "Royal Decree",
+  "zoning_decision_no": "21609",
+  "zoning_name": null,
+  "pricing_liquidity_score": "3.00",
+  "marketability_report_static_id": 10101,
+  "marketability_report_task_id": 8481,
+  "region": {
+    "id": 13,
+    "name_en": "Attica",
+    "name_gr": "Αττικής"
+  },
+  "regional_unit": {
+    "id": 85,
+    "name_en": "North Athens",
+    "name_gr": "Βόρειος Τομέας Αθηνών"
+  },
+  "municipality": {
+    "id": 269,
+    "name_en": "Lykovrysi-Pefki",
+    "name_gr": "Λυκόβρυσης - Πεύκης"
+  },
+  "municipal_unit": {
+    "id": 444,
+    "name_en": "Pefki",
+    "name_gr": "Πεύκης"
+  },
+  "neighborhood": null,
+  "report_section_status": {
+    "executive_summary": true,
+    "economy_overview": true,
+    "real_estate_market_overview": true,
+    "country_analysis": true,
+    "regional_analysis": true,
+    "municipal_analysis": true,
+    "neighbourhood_analysis": true,
+    "local_market_dynamics": true,
+    "adjacent_area_comparison": true,
+    "market_dynamics": true,
+    "property": true,
+    "local_amenities": true,
+    "property_description": true,
+    "urban_planning_and_zoning": true,
+    "opinion_of_value": true,
+    "market_liquidity_assessment": true,
+    "opinion_of_rent": true
+  },
+  "owner": "ask-wire",
+  "asset": {
+    "id": 2021801,
+    "ref_asset_id": "Test Apartment",
+    "reference_id": "Test Apartment",
+    "marketability_report_id": 8530,
+    "marketability_report_status": "completed",
+    "marketability_report_task_id": 8481,
+    "marketability_report_task_status": "approved",
+    "adjusted_price_sqm": 2813.360388,
+    "marketability_report_task_approved_at": "2026-08-03T08:10:06.022620Z",
+    "address": "Agoniston Street 4, 151 21 Pefki, Greece",
+    "country": "greece",
+    "client_id": "cln-XXXXXXXXX",
+    "latitude": 38.05797949999999,
+    "longitude": 23.7881319,
+    "property_type": "Apartment",
+    "build_area": 100.0,
+    "floor_number": 1,
+    "construction_year": 1990,
+    "purpose": "valuation",
+    "municipality": {
+      "id": 269,
+      "name_en": "Lykovrysi-Pefki"
+    },
+    "municipal_unit": {
+      "id": 444,
+      "name_en": "Pefki"
+    },
+    "region": 13,
+    "regional_unit": 85
+  },
+  "deleted": false,
+  "notes": null,
+  "created_at": "2026-07-31T10:11:28.956345Z",
+  "modified_at": "2026-08-03T08:10:06.054812Z",
+  "reference_id": "Test Apartment",
+  "version": "",
+  "status": "completed",
+  "created_by": "00000000-0000-0000-0000-000000000000",
+  "client_id": "cln-XXXXXXXXX",
+  "property_address": "Agoniston Street 4, 151 21 Pefki, Greece",
+  "latitude": 38.05797949999999,
+  "longitude": 23.7881319,
+  "map_url": null,
+  "property_type": "Apartment",
+  "property_usage": null,
+  "portfolio": null,
+  "property_construction_year": 1990,
+  "property_renovation_year": null,
+  "property_number_of_bedrooms": null,
+  "property_number_of_bathrooms": null,
+  "property_parking_space": null,
+  "property_storage_space": null,
+  "property_garden": null,
+  "property_heating_type": null,
+  "property_cooling_type": null,
+  "property_swimming_pool": null,
+  "property_condition": null,
+  "property_occupancy": null,
+  "property_security": null,
+  "property_notes": null,
+  "property_floor_number": "1",
+  "property_building_floor_count": null,
+  "property_energy_class": null,
+  "property_right_of_ownership": null,
+  "property_renovated": null,
+  "property_view": null,
+  "property_registration_codes": [],
+  "property_sub_assets": [],
+  "zoning_data": {
+    "zoning_fek": "126/Α/1948-05-07",
+    "zoning_name": null,
+    "zoning_pe_code": "-",
+    "zoning_fek_file": "http://epoleodomia.terra.gr/FEK/068478FT000126XXA-1948.pdf",
+    "zoning_land_use": "Residential zones",
+    "zoning_max_height": "17",
+    "zoning_valid_date": null,
+    "zoning_decision_no": "21609",
+    "zoning_study_title": "Περί εγκρίσεως του ρυμοτομικού σχεδίου του Συνοικισμού χηρών και ορφανών πολεμικής περιόδου 1940 - 1945 εν Αμαρουσίω",
+    "zoning_decision_type": "Royal Decree",
+    "zoning_coverage_ratio": "For deviations, coverage of up to 100 square meters is allowed, provided it does not exceed 0.8 of the total area of the plot.",
+    "zoning_max_no_of_floors": null,
+    "zoning_building_block_no": "78978",
+    "zoning_building_coefficient": null,
+    "zoning_planning_zone_domain": null
+  },
+  "pricing_hotness_score": 4,
+  "market_positioning_analysis": {}
+}
+```
+
+### Marketability report object
+
+#### Identity and links
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Report ID. Pass it to [Get a marketability report](/api-reference/endpoint/marketability-reports-get), [Get a marketability report summary](/api-reference/endpoint/marketability-reports-slim-get) or [Export a marketability report](/api-reference/endpoint/marketability-export). |
+| `asset` | object | The asset this report values, with all its fields. See [Asset object](#asset-object). |
+| `reference_id` | string \| null | Your own reference for the asset, copied from the asset's `reference_id` when the report was created. |
+| `ref_asset_id` | string \| null | Same value as `reference_id`. |
+| `client_id` | string | Your organisation's Ask Wire client ID. |
+| `owner` | string \| null | Name of the organisation the report belongs to. |
+| `created_by` | string \| null | UUID of the Ask Wire user who requested the report, or `null` when no user is recorded. |
+| `marketability_report_task_id` | integer \| null | ID of the report's review task: the work item an analyst completes and approves. `null` when the report has no task. The same ID appears on the asset as `marketability_report_task_id`. |
+| `marketability_report_static_id` | integer \| null | ID of the report's area and economy analysis (the economy, market and area overview sections). That content isn't available with an API token. |
+| `similarity_report` | object \| null | The comparable analysis behind the valuation, with the estimated value, rent, yield and confidence. See [Similarity report object](#similarity-report-object). `null` if it hasn't been created yet. |
+| `points_of_interest` | array of objects | Amenities near the property, such as schools, bus stops and supermarkets. See [Point of interest object](#point-of-interest-object). |
+
+#### Status and timestamps
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `status` | string | `created`, `draft`, `completed` or `discarded`. See [Report status](#report-status). |
+| `version` | string | Report version label. Empty (`""`) in current reports. |
+| `deleted` | boolean | Always `false`: deleted reports are never returned. |
+| `notes` | string \| null | Notes added when the report was requested. Can contain basic HTML. |
+| `created_at` | datetime | When the report was requested (ISO 8601, UTC). |
+| `modified_at` | datetime | Last change to the report record itself. Changes to its similarity report, task or amenities don't update it. |
+
+#### Subject property
+
+The `property_*` fields describe the property as it was valued. Ask Wire copies them from the asset when the report is created and refreshes most of them each time it generates the report. Later edits to the asset don't change them until the report is regenerated.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `property_type` | string | `Apartment`, `House`, `Field`, `Plot`, `Warehouse`, `Shop`, `Office`, `Storage`, `Retail`, `Right to Build`, `Parking space` or `Other`. |
+| `property_usage` | string \| null | Use of the property as recorded on the asset, for example `TWO STOREYED RESIDENCE`. |
+| `portfolio` | string \| null | Portfolio the asset belongs to within your organisation. |
+| `property_build_area` | string \| null | Built area in m², as a decimal string with two decimals (for example `"100.00"`). |
+| `property_land_area` | string \| null | Plot area in m². `Plot` and `Field` properties are valued on this area instead of the built area. |
+| `property_covered_veranda_area`, `property_uncovered_veranda_area` | string \| null | Veranda areas in m². |
+| `property_basement_area` | string \| null | Basement area in m². Not copied from the asset, so usually `null`. |
+| `property_construction_year` | integer \| null | Year of construction. |
+| `property_renovated` | boolean \| null | Whether the property has been renovated. |
+| `property_renovation_year` | integer \| null | Year of the last renovation. |
+| `property_floor_number` | string \| null | Floor of the property, as text. `"0"` is the ground floor. |
+| `property_building_floor_count` | integer \| null | Number of floors in the building. |
+| `property_number_of_bedrooms`, `property_number_of_bathrooms` | integer \| null | Room counts. |
+| `property_parking_space`, `property_storage_space` | string \| null | Number of parking spaces and storage rooms, as text. |
+| `property_garden` | string \| null | Whether the property has a garden, as text. |
+| `property_swimming_pool` | boolean \| null | Whether the property has a swimming pool. |
+| `property_heating_type`, `property_cooling_type` | string \| null | Heating and cooling, for example `autonomous (Gas)` or `heatpump`. |
+| `property_condition` | string \| null | Condition, for example `poor`, `fair` or `good`. |
+| `property_view` | string \| null | Quality of the view, for example `good`. |
+| `property_energy_class` | string \| null | Energy certificate class, `A+` to `G`. |
+| `property_right_of_ownership` | string \| null | Type of ownership right, as recorded on the asset. |
+| `property_occupancy`, `property_security` | string \| null | Not copied from the asset, so usually `null`. |
+| `property_notes` | string \| null | The asset's notes when the report was generated. Can contain basic HTML. |
+| `property_registration_codes` | array of strings | Registration codes recorded on the asset. |
+| `property_sub_assets` | array of objects | Ancillary units such as a parking space or storeroom. See [Sub-asset object](#sub-asset-object). |
+
+#### Location
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `property_address` | string \| null | Address of the property. |
+| `latitude`, `longitude` | number | Location in WGS84 decimal degrees. |
+| `map_url` | string \| null | Link to a map of the property, when one was set. Usually `null`. |
+| `region`, `regional_unit`, `municipality`, `municipal_unit`, `neighborhood` | object \| null | Where the property sits in Ask Wire's place hierarchy, each as a [Place object](#place-object). In Greece these are the region, regional unit, municipality, municipal unit and neighbourhood (IDs as in [List regions](/api-reference/endpoint/regions) and [List municipalities](/api-reference/endpoint/municipalities)). In Cyprus `region` is the district, `municipality` the municipality or community and `municipal_unit` the quarter, while `regional_unit` and `neighborhood` are usually `null`. |
+
+#### Zoning
+
+Planning rules for the plot. In Greece Ask Wire takes them from the building-block layer of the e-poleodomia urban planning registry. In Cyprus they come from the planning zones of the property's Land Registry parcel.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `zoning_data` | object | The planning rules as stored. The shape depends on the country: see [Zoning data object](#zoning-data-object). `{}` when Ask Wire has none. |
+| `zoning_coverage_ratio` | string \| null | Maximum share of the plot that buildings may cover, for example `"0.5"` (50%). In Greece it can be a sentence quoting the planning rule. In Cyprus it comes from the first planning zone. |
+| `zoning_max_height` | number \| null | Maximum building height in metres. Greece: from the building block. Cyprus: from the first planning zone. |
+| `zoning_max_no_of_floors` | integer \| null | Maximum number of floors. Cyprus only (first planning zone); `null` in Greece. |
+| `zoning_name` | string \| null | Cyprus: code of the first planning zone, for example `Εβ3`. Usually `null` in Greece. |
+| `zoning_building_block_no` | string \| null | Greece: number of the building block the plot is in. |
+| `zoning_building_coefficient` | string \| null | Greece: building coefficient (floor area allowed per m² of plot). |
+| `zoning_land_use` | string \| null | Greece: permitted land use, for example `Residential zones`. |
+| `zoning_fek` | string \| null | Greece: Government Gazette (FEK) issue that published the plan, for example `126/Α/1948-05-07`. |
+| `zoning_fek_file` | string \| null | Greece: link to that Gazette issue as a PDF. |
+| `zoning_valid_date` | datetime \| null | Greece: date the plan took effect. |
+| `zoning_study_title` | string \| null | Greece: title of the planning act, in Greek. |
+| `zoning_pe_code` | string \| null | Greece: planning area code. |
+| `zoning_decision_type`, `zoning_decision_no` | string \| null | Greece: type and number of the decision that approved the plan, for example `Royal Decree` and `21609`. |
+| `zoning_planning_zone_domain` | string \| null | Greece: planning zone domain. Usually `null`. |
+
+The `zoning_*` fields above read `zoning_data` for you. Fields that don't apply to the property's country are `null`.
+
+#### Descriptions
+
+Each description is a [Localised text object](#localised-text-object) with English (`en`) and Greek (`el`) text.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `property_description` | object | AI-written description of the property and its location, for the report. |
+| `nearest_pois_description` | object | AI-written account of the amenities nearby and what they mean for demand. |
+| `market_positioning_analysis` | object | AI-written note on where the property sits within the local price band. `{}` when Ask Wire lacks enough area statistics. |
+| `neighborhood_description` | object | Ask Wire's overview of the property's neighbourhood. `{}` when there is none. |
+
+#### Scores
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `pricing_liquidity_score` | string \| null | How easily the property should sell, as a decimal string. In Greece it is a category from `1` to `5` (returned as `"3.00"`), where higher is more liquid. It compares the estimated value with the municipality's price distribution, and in Athens and Thessaloniki also the size and age. In Cyprus it is the village's liquidity score for this property type and price, divided by two (for example `"2.10"`). `null` until calculated or when data is missing. |
+| `pricing_hotness_score` | integer \| null | Market activity score of the area: the neighbourhood's score, else the municipal unit's, else the municipality's. Scores exist for Greek areas only, so it is `0` when no area has one, which is always the case in Cyprus. `null` until calculated. |
+
+#### Report sections
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `report_section_status` | object | Section switches for the report document. See [Report sections object](#report-sections-object). |
+
+### Asset object
+
+`asset` has the same fields as [Get one of your properties](/api-reference/endpoint/assets-get), and [Update a property](/api-reference/endpoint/update#response-fields) describes every one. Its `marketability_report_*` fields and `adjusted_price_sqm` describe the asset's newest report. That isn't necessarily this report when the asset has been valued more than once.
+
+### Similarity report object
+
+The *similarity report* is the comparable analysis behind the valuation. Ask Wire searches recent sales, auctions and adverts around the property (`run_configuration`). It scores each candidate's similarity to the property from 0 to 1 with the weights below. It then adjusts the price per m² of the comparables chosen for the valuation (*selected*) for differences in location, size, floor, age, condition and source. The weighted average of those adjusted prices is `adjusted_price_sqm`. Multiplied by the property's area, it gives `adjusted_price`, the estimated market value.
+
+#### Identity and status
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Similarity report ID. Use it with [Get a similarity report](/api-reference/endpoint/similarity-reports-get), or as `similarity_report_id` in [List comparables](/api-reference/endpoint/comparables-list) to see each comparable. |
+| `asset` | integer | ID of the asset, the same as the report's asset. |
+| `client_id` | string | Your organisation's Ask Wire client ID. |
+| `kind` | string \| null | Search kind: `sale`, `rent` or `sold`. |
+| `version` | string | Version of the calculation, for example `1.0`. |
+| `status` | string | `pending` while comparables are being searched, `completed` once the figures are calculated. |
+| `created_at`, `modified_at` | datetime | Record timestamps (ISO 8601, UTC). |
+
+#### Subject property as searched
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `property_address` | string \| null | Address used for the search. |
+| `property_type` | string | Property type used for the search. |
+| `property_build_area` | number \| null | Built area in m². |
+| `property_construction_year` | integer \| null | Year of construction. |
+| `property_floor_number` | integer \| null | Floor (`0` is the ground floor). |
+| `objective_value` | number | Internal value. `0.0` in current reports. |
+
+#### Similarity weights
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `location_weight`, `date_weight`, `build_area_weight`, `land_area_weight`, `construction_year_weight`, `floor_number_weight`, `zone_weight` | number | How much each factor counts in a comparable's similarity score: distance, how recent the sale or advert is, built area, plot area, construction year, floor and planning zone. Each is between 0 and 1, and in the reports checked they add up to 1. Ask Wire sets them by area and property type, and an analyst can change them. |
+
+#### Sale valuation
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `adjusted_price` | number | **Estimated market value** in euros: `adjusted_price_sqm` × built area, or × plot area for `Plot` and `Field`. `0` when it can't be calculated (no usable comparables or no area). Sub-assets aren't included. |
+| `adjusted_price_sqm` | string | Estimated value per m² in euros, as a decimal string with four decimals. |
+| `price_range` | array of 2 numbers | `[low, high]` value in euros: `adjusted_price` minus and plus 10%. `[0.0, 0.0]` without an area or comparables. |
+| `price_sqm_range` | array of 2 numbers | `[low, high]` value per m²: `adjusted_price_sqm` minus and plus 10%. |
+| `average_similarity` | string | Mean similarity (0 to 1) of the selected sale comparables, as a decimal string with two decimals. |
+| `sale_confidence_score` | number | Confidence in the sale estimate, from 0 to 1. It weighs how similar the selected comparables are (60%), how many strong comparables (similarity of 0.6 or more) there are and from how many sources (20%), and how consistent their prices per m² are (20%). `0` when any of the three is missing. |
+
+#### Rental valuation
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `adjusted_rental_price` | string | **Estimated monthly rent** in euros (decimal string): `rental_adjusted_price_sqm` × built area. `"0.0000"` when there are no rent comparables. |
+| `rental_adjusted_price_sqm` | string | Estimated monthly rent per m² in euros. |
+| `rental_price_range`, `rental_price_sqm_range` | array of 2 numbers | `[low, high]` monthly rent and rent per m²: the estimate minus and plus 10%. |
+| `adjusted_rental_yield` | string | Gross annual yield as a **fraction**: `adjusted_rental_price` × 12 ÷ `adjusted_price`. `"0.0443"` means 4.43%. |
+| `rental_yield_range` | array of 2 numbers | Gross annual yield range in **percent**: lowest rent against highest value, and highest rent against lowest value. `[3.62, 5.41]` means 3.62% to 5.41%. `[0.0, 0.0]` unless both a sale and a rent estimate exist. |
+| `rent_confidence_score` | number | Confidence in the rent estimate, from 0 to 1, calculated like `sale_confidence_score` from the rent comparables. |
+
+#### Comparables
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `sale_selected_comparables_count`, `rent_selected_comparables_count` | integer | Comparables used in the sale and rent estimates. |
+| `sale_visualised_comparables_count`, `rent_visualised_comparables_count` | integer | Comparables shown in the report. |
+| `comparables` | array | Always empty (`[]`) here. List the comparables with [List comparables](/api-reference/endpoint/comparables-list) and `similarity_report_id`. |
+| `statistics` | object | How many candidate comparables the search found, by source and similarity band. See [Statistics object](#statistics-object). |
+| `adjacent_municipalities_pricing` | array of objects | Average price per m² in neighbouring municipalities, for comparison. Often empty. Each item has `municipality` (string, the name) and `avg_price_sqm` (decimal string, euros per m²). |
+
+#### Search settings
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `run_configuration` | object | Search area: `{"radius": 2}` is a radius in km around the property, `{"polygon": [...]}` a drawn area. |
+| `sale_listing_kinds`, `rent_listing_kinds` | array of strings | Sources searched for sale and rent comparables: `open_market` (adverts on property portals), `reo` (property owned by banks and loan servicers, for sale), `foreclosure` (auctions), `sold_foreclosure` (auctions that sold), `transactions` (registered sales), `sale`, `rent`. The defaults are `reo`, `foreclosure`, `sold_foreclosure`, `open_market` for sale and `open_market`, `reo` for rent in Greece, and `transactions`, `open_market` for sale and `open_market` for rent in Cyprus. |
+| `listing_kinds` | array of strings | Deprecated copy of `sale_listing_kinds`. |
+| `sale_percentage_ranges`, `rent_percentage_ranges` | array of strings | Similarity bands the search keeps: `above_90`, `eighty_to_ninety`, `seventy_to_eighty`, `sixty_to_seventy`, `fifty_to_sixty`, `below_50`. |
+| `percentage_ranges` | array of strings | Deprecated. |
+
+#### First calculation
+
+The `initial_*` fields hold the figures as Ask Wire first calculated them, before anyone changed the comparable selection or the weights. Compare them with the current fields to see how much an analyst changed the automated valuation. When no first value was recorded, the current value is returned.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `initial_adjusted_price`, `initial_adjusted_rental_price`, `initial_adjusted_rental_yield`, `initial_average_similarity`, `initial_sale_confidence_score`, `initial_rent_confidence_score` | number | First value, rent, yield (a fraction), average similarity and confidence scores. Same units as the current fields, returned as numbers. |
+| `initial_price_range`, `initial_price_sqm_range`, `initial_rental_price_range`, `initial_rental_price_sqm_range`, `initial_rental_yield_range` | array of numbers | First ranges, same units as the current ones. Empty (`[]`) when the range was zero. |
+| `initial_sale_comparables_count`, `initial_sale_visualised_comparables_count`, `initial_rent_comparables_count`, `initial_rent_visualised_comparables_count` | integer | First counts of selected and shown comparables. |
+| `initial_location_weight`, `initial_date_weight`, `initial_build_area_weight`, `initial_land_area_weight`, `initial_construction_year_weight`, `initial_floor_number_weight` | number | First similarity weights. |
+
+### Statistics object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `sale_stats`, `rent_stats` | object | Candidates for the sale and the rent search, keyed by source: `total` (all sources), `open_market`, `reo`, `foreclosure`, `sold_foreclosure` and `transaction`. Only sources with candidates appear. Each value is a [Similarity band counts object](#similarity-band-counts-object). |
+| `radius`, `total_properties`, `total_houses`, `total_apartments`, `total_residential_properties`, `total_comparables` | number \| integer | Optional search totals. Omitted when not recorded. |
+
+### Similarity band counts object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `Listings` | string | Label of the source, for example `Aggregate Totals`, `Open Market` or `Transaction`. |
+| `Total_Comps` | integer | Candidates found from this source. |
+| `greater_than_90`, `from_80_to_90`, `from_70_to_80`, `from_60_to_70`, `from_50_to_60`, `less_than_50` | integer | Candidates in each similarity band, in percent. |
+
+### Point of interest object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | ID of this amenity in the report. |
+| `name` | object | Name as a [Localised text object](#localised-text-object). |
+| `place_type` | string | `airport`, `bank`, `bus_stop`, `bus_station`, `metro_station`, `future_metro_station`, `tram_station`, `train_station`, `kindergarden`, `kindergarten`, `elementary_school`, `primary_school`, `high_school`, `college`, `university`, `hospital`, `clinic`, `pharmacy`, `park`, `playground`, `sports`, `fuel_station`, `ev_charging_stations`, `church`, `police`, `post_office`, `city_hall`, `KEP`, `KEPO`, `embassy`, `consulate`, `shopping_mall`, `supermarket` or `cultural_sites_and_museums`. |
+| `distance` | string | Distance from the property in km, as a decimal string with two decimals. |
+| `latitude`, `longitude` | number | Location in WGS84 decimal degrees. |
+| `selected` | boolean | Whether the amenity is shown in the report. |
+
+### Place object
+
+| Field     | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Ask Wire place ID. |
+| `name_en` | string  | English name. |
+| `name_gr` | string  | Greek name. |
+
+### Localised text object
+
+| Field | Type           | Description |
+| ----- | -------------- | ----------- |
+| `en`  | string \| null | English text. |
+| `el`  | string \| null | Greek text. |
+
+Either key can be missing or `null`, and the object can be empty (`{}`), when the text hasn't been generated.
+
+### Sub-asset object
+
+| Field           | Type           | Description |
+| --------------- | -------------- | ----------- |
+| `id`            | integer        | Sub-asset ID. |
+| `property_type` | string         | `parking` or `storage`. |
+| `description`   | string \| null | Description of the unit. |
+| `price`         | number         | Price of the unit in euros, as entered on the asset. The estimated value (`adjusted_price`) doesn't include it. |
+
+### Zoning data object
+
+**Greece.** A flat object with the keys `zoning_building_block_no`, `zoning_building_coefficient`, `zoning_coverage_ratio`, `zoning_max_height`, `zoning_max_no_of_floors`, `zoning_land_use`, `zoning_fek`, `zoning_fek_file`, `zoning_valid_date`, `zoning_study_title`, `zoning_pe_code`, `zoning_decision_type`, `zoning_decision_no`, `zoning_name` and `zoning_planning_zone_domain`. Every value is a string or `null`.
+
+| Key | Meaning |
+| --- | ------- |
+| `zoning_building_block_no` | Number of the building block (*oikodomiko tetragono*) the plot is in. |
+| `zoning_building_coefficient` | Building coefficient: floor area allowed per m² of plot. |
+| `zoning_coverage_ratio` | Maximum plot coverage, as a ratio or as the text of the rule. |
+| `zoning_max_height` | Maximum building height in metres. |
+| `zoning_max_no_of_floors` | Maximum number of floors. Not provided by the source, so `null`. |
+| `zoning_land_use` | Permitted land use, for example `Residential zones`. |
+| `zoning_fek`, `zoning_fek_file` | Government Gazette (FEK) issue that published the plan, and a link to its PDF. |
+| `zoning_valid_date` | Date the plan took effect, as text. |
+| `zoning_study_title` | Title of the planning act, in Greek. |
+| `zoning_pe_code` | Planning area code. |
+| `zoning_decision_type`, `zoning_decision_no` | Type and number of the decision that approved the plan, for example `Royal Decree` and `21609`. |
+| `zoning_name`, `zoning_planning_zone_domain` | Zone name and planning zone domain. Usually `null`. |
+
+**Cyprus.** An object with one key, `zone_assignments`: a list with one entry per planning zone that covers the parcel.
+
+| Key | Type | Meaning |
+| --- | ---- | ------- |
+| `percentage` | string | Share of the parcel in this zone (`"1.0"` for the whole parcel). |
+| `zone.name` | string | Zone code, for example `Κα5` or `Εβ3`. |
+| `zone.classification`, `zone.classification_gr` | string | Zone category in English (for example `residential`, `commercial`) and Greek. |
+| `zone.building_ratio` | string | Building density: floor area allowed per m² of plot (`"1.6"` is 160%). |
+| `zone.coverage_ratio` | string | Maximum plot coverage (`"0.5"` is 50%). |
+| `zone.max_building_floors` | string | Maximum number of floors. |
+| `zone.max_building_height` | string | Maximum building height in metres. |
+
+### Report sections object
+
+Seventeen booleans, one per section of the report document: `executive_summary`, `economy_overview`, `real_estate_market_overview`, `country_analysis`, `regional_analysis`, `municipal_analysis`, `neighbourhood_analysis`, `local_market_dynamics`, `adjacent_area_comparison`, `market_dynamics`, `property`, `local_amenities`, `property_description`, `urban_planning_and_zoning`, `opinion_of_value`, `market_liquidity_assessment` and `opinion_of_rent`. `true` means the section is switched on. New reports start with every section on.
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403` | No `Api-Token` header. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is unknown, revoked or expired, or its user is inactive. | `{"detail": "Invalid API token"}` |
+| `403` | `PATCH` or `DELETE` with an API token. | `{"detail": "API tokens can only read this resource."}` |
+| `404` | No report with this ID in your scope, or the report was deleted. | `{"detail": "No MarketabilityReport matches the given query."}` |
+| `404` | `id` isn't a number. | An HTML "Not Found" page, not JSON. |
+
+---
+
+## Related endpoints
+
+- [List marketability reports](/api-reference/endpoint/marketability-reports-list): every report in full, page by page.
+- [List marketability report summaries](/api-reference/endpoint/marketability-reports-slim-list): every report without the valuation figures.
+- [Get a marketability report summary](/api-reference/endpoint/marketability-reports-slim-get): one report without the valuation figures.
+- [Export a marketability report](/api-reference/endpoint/marketability-export): the report as a PDF or Word document.
+- [Get a similarity report](/api-reference/endpoint/similarity-reports-get): the comparable analysis behind a report.
+- [List comparables](/api-reference/endpoint/comparables-list): each comparable of a similarity report (`similarity_report_id`).
+- [List your properties](/api-reference/endpoint/assets-list): assets with their `marketability_report_id` and report status.
+- [Get one of your properties](/api-reference/endpoint/assets-get): the asset a report values.
+- [List your properties in compact form](/api-reference/endpoint/assets-slim): filter assets by report status, task status or approval date.
+- [List valuation orders](/api-reference/endpoint/valuation-orders-list): orders that group the review tasks of several reports.

@@ -1,0 +1,324 @@
+---
+title: "List Greek property transactions"
+description: "Recorded Greek property sales, one record per transferred property, with price, areas, contract date and location down to municipal unit."
+openapi: "GET /api/transactions/"
+---
+
+## Overview
+
+Returns recorded property transactions in Greece: completed transfers declared to the Greek tax administration, not asking prices. Ask Wire loads them from the tax administration's register of property transfer values (the GSIS/AADE *Μητρώο Αξιών Μεταβιβάσεων Ακινήτων* dataset).
+
+Each record is one property, or a right on one, transferred in a notarial contract, with its own price. Records are individual transactions, not aggregates. A contract that covers several properties, such as a flat and its parking space, appears as several records with the same date and area. Each of those records carries its own part of the contract price: the two Gerakas records in the example below add up to exactly €280,000.
+
+Each record holds:
+
+- **What changed hands**: `property_type` (Ask Wire's category, such as `apartment` or `plot`), `sub_property_type` (the category as published, in Greek), the right on the building (`real_rights`, `share`) and the right on the plot (`parcel_real_rights`, `parcel_share`).
+- **Size and age**: `main_area`, `secondary_area`, `parcel_area` and `total_built_area` in m², plus `construction_year`, `floor` and `number_of_facades`.
+- **Price**: `price` in euros, `price_per_sqm` (derived by Ask Wire) and the official `zone_value` for the location.
+- **When**: `contracted_at`, the contract date.
+- **Where**: the region, regional unit, municipality and municipal unit IDs, the official 9-digit area `code`, and the place names as published (`raw_nomarxia`, `raw_municipality`, `raw_municipal_unit`). Records have no address or coordinates, so the finest location is the municipal unit.
+
+The data starts in 2017. On 1 December 2026 this endpoint listed 331,905 records, and the newest contract date was 1 October 2026. Ask Wire reloads a whole year at a time when the source publishes a new file: it deletes that year's records and loads them again with new `id` values. Don't store transaction IDs long term; store the filters that found them instead.
+
+This endpoint lists only records with a positive `price_per_sqm`. Records without a price or an area are left out here, but [List Greek transaction IDs](/api-reference/endpoint/gr-transactions-ids) and [Get a Greek property transaction](/api-reference/endpoint/gr-transactions-get) still return them.
+
+### Greek administrative hierarchy
+
+Greece is divided into regions (level 3, *περιφέρειες*), regional units (level 4, *περιφερειακές ενότητες*, broadly the former prefectures), municipalities (level 5, *δήμοι*) and municipal units (level 6, *δημοτικές ενότητες*, the former municipalities merged into today's ones). Each transaction carries its place in that hierarchy in several fields:
+
+| Field | Level | Form | Use it for |
+| ----- | ----- | ---- | ---------- |
+| `region` | 3 | integer ID | Region, for example `13` (Attica). |
+| `regional_unit` | 4 | integer ID | Regional unit. |
+| `municipality` | 5 | integer ID | Municipality, for example `328` (Pallini). |
+| `municipal_unit` | 6 | integer ID | Municipal unit, for example `1120` (Gerakas). |
+| `administrative_division_level_5` | 5 | `{id, name_en}` | The same municipality as `municipality`, with its English name. |
+| `administrative_division_level_6` | 6 | `{id, name_en}` | The same municipal unit as `municipal_unit`, with its English name. |
+| `administrative_division` | 6 | `{id, name_en}` | Older duplicate of `administrative_division_level_6`. |
+
+The IDs are the `id` values of [List regions](/api-reference/endpoint/regions), [List regional units](/api-reference/endpoint/regional-units), [List municipalities](/api-reference/endpoint/municipalities) and [List municipal units](/api-reference/endpoint/municipal-units). Ask Wire resolves them from the record's `code`: digits 1–3 are the region code, digits 4–5 the regional unit code, digits 4–7 the municipality code and the last six digits the municipal unit code (leading zeros dropped). For example, `351490901` gives region code `351` (Attica), municipality code `4909` and municipal unit code `490901`, which match the `code` values of those endpoints. A level that doesn't resolve comes back `null`.
+
+The `raw_*` fields hold the place names exactly as the source publishes them. `raw_nomarxia` is the prefecture (*νομαρχία*, the unit that regional units replaced in 2011), `raw_municipality` the municipality and `raw_municipal_unit` the municipal or community district. They don't always match the resolved hierarchy: in the example, `raw_municipality` is `ΓΕΡΑΚΑ`, which is the municipal unit, while the municipality is Pallini. Filter on IDs, not on raw names.
+
+To get IDs for a place, use [Locate a coordinate](/api-reference/endpoint/locate) for a point, or look the place up by name in [List municipalities](/api-reference/endpoint/municipalities) and [List municipal units](/api-reference/endpoint/municipal-units). The same IDs work as `admin_division_5_id` and `admin_division_6_id` on [Greece sales activity](/api-reference/endpoint/greece-sales-activity), and as `municipality` and `municipal_unit` on [List properties](/api-reference/endpoint/get).
+
+### Who can see what
+
+Every caller with access sees the same public records; nothing is scoped to your organisation. Your token's account needs Greek transaction access (the `can_read_gr_comparables` and `get_extended_transaction_gr` permissions), or every request returns `403`. Two plan limits can apply on top of that:
+
+- **Recent sales.** If your plan doesn't include recent transactions (`can_read_latest_transactions_gr`), you must send `contracted_at_before`, and it must be at least 180 days in the past (six 30-day months by default). If you also send `contracted_at_after`, it must be at least that old too. Otherwise the request returns `403`.
+- **Geography.** If your plan covers only part of Greece, every request must include `administrative_division_level_5` with a single municipality inside your area. Otherwise the request returns `403`.
+
+---
+
+## When to use it
+
+- Find comparable sales: "What did 60–90 m² flats in Pallini sell for this year?"
+- Compute your own statistics, such as the median price per m² for one property type, size band or construction period.
+- List the latest recorded sales in a municipality or municipal unit.
+- Back up a valuation or a market report with individual recorded sales.
+
+Use another endpoint for nearby needs:
+
+- [Greece sales activity](/api-reference/endpoint/greece-sales-activity) for ready-made totals, medians, quartiles, yearly trends and price bands. It aggregates these same records, so prefer it when you need statistics rather than individual sales. It also counts records without a price per m², so its `number_of_sales` can be slightly higher than this endpoint's `count` for the same area and period.
+- [List Greek transaction IDs](/api-reference/endpoint/gr-transactions-ids) when you only need IDs or a quick count.
+- [Get a Greek property transaction](/api-reference/endpoint/gr-transactions-get) to open one record.
+- [List properties](/api-reference/endpoint/get) for asking prices of properties currently on the market.
+- [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search) for Cyprus.
+- [List Greek building permits](/api-reference/endpoint/building-permits-list) for new construction and renovation activity.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+All parameters are optional and can be combined; every filter you add narrows the result (AND). Unknown parameters are ignored rather than rejected, so a misspelt filter returns every record.
+
+### Pagination and shape
+
+| Parameter   | Type    | Values / format | Description |
+| ----------- | ------- | --------------- | ----------- |
+| `page`      | integer \| `all` | `1`, `2`, … or `all` | Page number, 1-based. `page=all` turns pagination off and returns every matching record as a plain JSON array, without `count`, `next` or `previous`. Use `all` only with narrow filters. |
+| `page_size` | integer | Default `10`, verified up to `500` | Results per page. |
+| `fields`    | string  | Comma-separated field names | Return only these fields of each record, for example `id,contracted_at,price,price_per_sqm`. Names that don't exist are ignored. Default: every field. |
+
+### Date, type, price and size
+
+| Parameter | Type | Values / format | Description |
+| --------- | ---- | --------------- | ----------- |
+| `contracted_at_after`  | date | `YYYY-MM-DD` | Contracts on or after this date. |
+| `contracted_at_before` | date | `YYYY-MM-DD` | Contracts on or before this date. Required (and at least 180 days old) on plans without recent transactions. |
+| `property_type` | string list | `apartment`, `house`, `commercial`, `industrial`, `warehouse`, `plot`, `parking`, `other` | Only these categories. Comma-separate several values to match any of them, for example `apartment,house`. Exact and case-sensitive. |
+| `min_price`, `max_price` | number | Euros | `price` at least / at most this amount (inclusive). |
+| `min_build_area`, `max_build_area` | number | m² | `main_area` at least / at most this size (inclusive). |
+| `min_land_area`, `max_land_area` | number | m² | `parcel_area` at least / at most this size (inclusive). |
+| `min_construction_year`, `max_construction_year` | integer | Year, for example `2005` | `construction_year` from / up to this year (inclusive). |
+
+### Location
+
+| Parameter | Type | Values / format | Description |
+| --------- | ---- | --------------- | ----------- |
+| `municipality`   | integer | Municipality (level 5) `id` | Only sales in this municipality. Exact match. An ID that doesn't exist returns `400`. |
+| `municipal_unit` | integer | Municipal unit (level 6) `id` | Only sales in this municipal unit. Exact match. |
+| `regional_unit`  | integer | Regional unit (level 4) `id` | Only sales in this regional unit. Exact match. |
+| `region`         | integer | Region (level 3) `id` | Only sales in this region. Exact match. |
+| `administrative_division_level_5` | string | Comma-separated municipality IDs | Sales in any of these municipalities. **Each value matches as a substring of the ID**, so `11` matches every municipality whose ID contains `11`, such as `110` or `211`. Prefer `municipality` for an exact match. Plans limited to part of Greece must send this parameter with one municipality ID. |
+| `administrative_division_level_6` | string | Comma-separated municipal unit IDs | Sales in any of these municipal units, with the same substring matching: `112` also matches municipal unit `1120` (Gerakas). Prefer `municipal_unit`. |
+| `administrative_division` | integer | Municipal unit `id` | Exact match on the older municipal unit field. |
+| `code` | string | 9-digit area code, for example `351490901` | Exact match on the official area code. |
+
+### Other exact-match filters
+
+Every other field of the record can be filtered by exact value: `id`, `external_id`, `apaa` (`true` / `false`), `real_rights` and `parcel_real_rights` (`full_ownership`, `limited_ownership`, `epikarpia`), `sub_property_type`, `condition`, `floor`, `number_of_facades`, `construction_year`, `zone_value`, `main_area`, `secondary_area`, `parcel_area`, `total_built_area`, `share`, `parcel_share`, `price`, `price_per_sqm`, `raw_nomarxia`, `raw_municipality`, `raw_municipal_unit`, `created_at` and `modified_at`. Text matches are exact and case-sensitive.
+
+### Ordering
+
+Results come newest contract first (`contracted_at` descending). There is no ordering parameter, and records with the same date have no fixed order among themselves.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/transactions/?municipality=328&property_type=apartment,house&min_build_area=60&max_build_area=90&contracted_at_after=2026-01-01&page_size=50" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (`page_size=2`, nothing shortened):
+
+```json
+{
+  "count": 331905,
+  "next": "http://pandora.ask-wire.com/api/transactions/?page=2&page_size=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 539299,
+      "administrative_division": {
+        "id": 1120,
+        "name_en": "Gerakas"
+      },
+      "administrative_division_level_5": {
+        "id": 328,
+        "name_en": "Pallini"
+      },
+      "administrative_division_level_6": {
+        "id": 1120,
+        "name_en": "Gerakas"
+      },
+      "created_at": "2026-10-07T05:54:15.721859Z",
+      "modified_at": "2026-10-07T05:54:15.721876Z",
+      "external_id": "2026_10_9",
+      "raw_nomarxia": "ΑΝΑΤ. ΑΤΤΙΚΗΣ (ΝΟΜΑΡΧΙΑ)",
+      "raw_municipality": "ΓΕΡΑΚΑ",
+      "raw_municipal_unit": "ΓΕΡΑΚΑ",
+      "code": "351490901",
+      "apaa": true,
+      "number_of_facades": 1,
+      "zone_value": "1350.0000",
+      "main_area": "235.2200",
+      "secondary_area": null,
+      "construction_year": 2003,
+      "real_rights": "full_ownership",
+      "share": "100.00000",
+      "property_type": "apartment",
+      "sub_property_type": "Κατοικία ή διαμέρισμα πλήν μονοκατοικίας",
+      "condition": "",
+      "floor": "3",
+      "parcel_area": "497.4000",
+      "parcel_real_rights": "full_ownership",
+      "parcel_share": "33.30000",
+      "total_built_area": "633.4000",
+      "contracted_at": "2026-10-01",
+      "price": "225571.7100",
+      "price_per_sqm": "958.9818",
+      "region": 13,
+      "regional_unit": 62,
+      "municipality": 328,
+      "municipal_unit": 1120
+    },
+    {
+      "id": 539300,
+      "administrative_division": {
+        "id": 1120,
+        "name_en": "Gerakas"
+      },
+      "administrative_division_level_5": {
+        "id": 328,
+        "name_en": "Pallini"
+      },
+      "administrative_division_level_6": {
+        "id": 1120,
+        "name_en": "Gerakas"
+      },
+      "created_at": "2026-10-07T05:54:15.849707Z",
+      "modified_at": "2026-10-07T05:54:15.849726Z",
+      "external_id": "2026_10_10",
+      "raw_nomarxia": "ΑΝΑΤ. ΑΤΤΙΚΗΣ (ΝΟΜΑΡΧΙΑ)",
+      "raw_municipality": "ΓΕΡΑΚΑ",
+      "raw_municipal_unit": "ΓΕΡΑΚΑ",
+      "code": "351490901",
+      "apaa": true,
+      "number_of_facades": 1,
+      "zone_value": "1350.0000",
+      "main_area": "72.2000",
+      "secondary_area": null,
+      "construction_year": 2003,
+      "real_rights": "full_ownership",
+      "share": "100.00000",
+      "property_type": "apartment",
+      "sub_property_type": "Κατοικία ή διαμέρισμα πλήν μονοκατοικίας",
+      "condition": "",
+      "floor": "0",
+      "parcel_area": null,
+      "parcel_real_rights": null,
+      "parcel_share": null,
+      "total_built_area": null,
+      "contracted_at": "2026-10-01",
+      "price": "54428.2900",
+      "price_per_sqm": "753.8544",
+      "region": 13,
+      "regional_unit": 62,
+      "municipality": 328,
+      "municipal_unit": 1120
+    }
+  ]
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of results across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The transactions on this page. |
+
+With `page=all`, the response is the plain array of transactions instead.
+
+### Transaction object
+
+Decimal values (areas, prices, shares, zone value) come back as **strings** with four or five decimal places, for example `"225571.7100"`. Parse them as numbers before calculating.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Ask Wire transaction ID. Changes when Ask Wire reloads the record's year. |
+| `external_id` | string | The record's ID in the source file, as `<year>_<month>_<sequence>`, for example `2026_10_9`. Unique. |
+| `contracted_at` | date \| null | Contract date, `YYYY-MM-DD`. |
+| `price` | string (decimal) \| null | Price of the transferred right, in euros. When one contract covers several properties, each record carries its own part of the contract price. |
+| `price_per_sqm` | string (decimal) \| null | Euros per m², calculated by Ask Wire: `price / parcel_area` for `plot`, and `price / main_area` for every other type. It isn't adjusted for `share` or `parcel_share`, so a partial share of a property shows a low figure. Always positive on this endpoint. |
+| `property_type` | string \| null | Ask Wire's category, matched from `sub_property_type`: `apartment`, `house`, `commercial` (business premises), `industrial`, `warehouse` (including agricultural and livestock buildings), `plot`, `parking` or `other` (for example sports, education, tourism or healthcare buildings, and transferable building rights). |
+| `sub_property_type` | string \| null | The property category as published, in Greek, for example `Κατοικία ή διαμέρισμα πλήν μονοκατοικίας` (dwelling or flat other than a detached house), `Μονοκατοικία` (detached house), `Οικόπεδα` (plots) or `Θέση στάθμευσης` (parking space). |
+| `real_rights` | string \| null | Right transferred on the building: `full_ownership` (*πλήρης κυριότητα*), `limited_ownership` (bare ownership, *ψιλή κυριότητα*: ownership without the right to use the property) or `epikarpia` (usufruct, *επικαρπία*: the right to use the property and its income without owning it). `null` when not given. |
+| `share` | string (decimal) \| null | Percentage of the building transferred, `0`–`100`. `100` means the whole unit. |
+| `parcel_real_rights` | string \| null | Right transferred on the plot, with the same values as `real_rights`. |
+| `parcel_share` | string (decimal) \| null | Percentage of the plot transferred, `0`–`100`. For a flat, this is its undivided share of the building plot. |
+| `main_area` | string (decimal) \| null | Area of the main spaces, in m². |
+| `secondary_area` | string (decimal) \| null | Area of auxiliary spaces (such as storage rooms), in m². |
+| `parcel_area` | string (decimal) \| null | Area of the plot, in m². |
+| `total_built_area` | string (decimal) \| null | Total built area of all buildings on the plot, in m². |
+| `construction_year` | integer \| null | Year the building was built. |
+| `floor` | string \| null | Floor as published, for example `0` (ground floor) or `3`. Empty string when not applicable. |
+| `number_of_facades` | integer \| null | Number of sides facing a street. |
+| `condition` | string \| null | Special conditions of the property as published (*Ειδικές Συνθήκες Ακινήτου*). Usually an empty string. |
+| `zone_value` | string (decimal) \| null | Official zone price (*τιμή ζώνης*) for the location, in euros per m², from Greece's objective property valuation system. It is a tax reference value, not a market price. |
+| `apaa` | boolean \| null | `true` when the source marks the property as inside the objective property valuation system (*Εντός ΑΠΑΑ*), `false` when outside (*Εκτός ΑΠΑΑ*), `null` when not given. Records outside the system can still carry a `zone_value`. |
+| `code` | string | Official 9-digit code of the area (municipal or community district) the property is in. See [Greek administrative hierarchy](#greek-administrative-hierarchy). |
+| `region` | integer \| null | Region (level 3) ID. |
+| `regional_unit` | integer \| null | Regional unit (level 4) ID. |
+| `municipality` | integer \| null | Municipality (level 5) ID. |
+| `municipal_unit` | integer \| null | Municipal unit (level 6) ID. |
+| `administrative_division_level_5` | object \| null | The municipality as a division reference (see below). |
+| `administrative_division_level_6` | object \| null | The municipal unit as a division reference. |
+| `administrative_division` | object \| null | Older duplicate of `administrative_division_level_6`. |
+| `raw_nomarxia` | string \| null | Prefecture name as published, in Greek capitals. |
+| `raw_municipality` | string \| null | Municipality name as published. Can name the municipal unit instead. |
+| `raw_municipal_unit` | string \| null | Municipal or community district name as published. |
+| `created_at`, `modified_at` | datetime | When Ask Wire loaded and last updated the record. Not the contract date. |
+
+### Division reference object
+
+| Field     | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Administrative division ID, as used by [List municipalities](/api-reference/endpoint/municipalities) and [List municipal units](/api-reference/endpoint/municipal-units). |
+| `name_en` | string  | English name. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400` | A date is not a valid `YYYY-MM-DD` date. The key is `contracted_at` for both date parameters. | `{"contracted_at": ["Enter a valid date."]}` |
+| `400` | A number filter is not a number. | `{"min_price": ["Enter a number."]}` |
+| `400` | `municipality`, `municipal_unit`, `regional_unit`, `region` or `administrative_division` is not an existing division ID. | `{"municipality": ["Select a valid choice. That choice is not one of the available choices."]}` |
+| `403` | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is invalid, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `403` | The account has no Greek transaction access. | `{"detail": "Don't have permission"}` |
+| `403` | The account lacks extended transaction access, or the request breaks the recent-sales or geography limit of the plan. | `{"detail": "You do not have permission to perform this action."}` |
+| `404` | `page` is past the last page. | `{"detail": "Invalid page."}` |
+
+---
+
+## Related endpoints
+
+- [List Greek transaction IDs](/api-reference/endpoint/gr-transactions-ids): the IDs of the same records, for counting or batch work.
+- [Get a Greek property transaction](/api-reference/endpoint/gr-transactions-get): one record by `id`.
+- [Greece sales activity](/api-reference/endpoint/greece-sales-activity): statistics computed from these records.
+- [Locate a coordinate](/api-reference/endpoint/locate), [List municipalities](/api-reference/endpoint/municipalities), [List municipal units](/api-reference/endpoint/municipal-units): IDs for the location filters.
+- [List properties](/api-reference/endpoint/get): asking prices on the market.
+- [List Greek building permits](/api-reference/endpoint/building-permits-list): construction activity in the same areas.
+- [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search): the Cypriot equivalent.

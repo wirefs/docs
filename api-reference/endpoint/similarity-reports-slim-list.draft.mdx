@@ -1,0 +1,85 @@
+---
+title: "Get a slim similarity report (broken route)"
+description: "Meant to return one similarity report in the slim shape, but the route has no ID, so every request fails with 500."
+openapi: "GET /api/similarity-report/slim/"
+---
+
+## Overview
+
+This route is wired to the view that returns **one** similarity report in the slim shape (see [List similarity reports (slim)](/api-reference/endpoint/similarity-reports-slim-get) for that shape). That view needs a report ID in the path, but this path has none, so the server fails on every authenticated request and returns `500` with an HTML error page, not JSON. A query parameter such as `?id=16158` doesn't help.
+
+The two slim routes are wired the opposite way round to their names: `/api/similarity-report/slim/` points at the single-report view and fails, while `/api/similarity-report/{id}/slim/` points at the list view and returns every report, ignoring the ID.
+
+Authentication still runs first, so a missing or invalid token gets the usual `403`.
+
+For what a *similarity report* is, see [Get a similarity report](/api-reference/endpoint/similarity-reports-get).
+
+---
+
+## When to use it
+
+Don't. Use these instead:
+
+- One report, full fields: [Get a similarity report](/api-reference/endpoint/similarity-reports-get).
+- Your reports in the slim shape: [List similarity reports (slim)](/api-reference/endpoint/similarity-reports-slim-get).
+- Your reports with every field: [List similarity reports](/api-reference/endpoint/similarity-reports-list).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/similarity-report/slim/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified live on 1 December 2026: the request returned `500` with this HTML body.
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <title>Server Error (500)</title>
+</head>
+<body>
+  <h1>Server Error (500)</h1><p></p>
+</body>
+</html>
+```
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403` | No `Api-Token` header. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `500` | Every authenticated request. | HTML `Server Error (500)` page. |
+
+---
+
+## Related endpoints
+
+- [List similarity reports](/api-reference/endpoint/similarity-reports-list): your reports with full values, newest first.
+- [Get a similarity report](/api-reference/endpoint/similarity-reports-get): one report by ID.
+- [List similarity reports (slim)](/api-reference/endpoint/similarity-reports-slim-get): the same list without five fields; the ID in its path is ignored.
+- [List comparables](/api-reference/endpoint/comparables-list): the evidence behind a report, most similar first.
+- [List all comparables](/api-reference/endpoint/comparables-all): every pool comparable of a report in one response.
+- [Get a comparable](/api-reference/endpoint/comparables-get): one comparable by ID.
+- [Get a marketability report](/api-reference/endpoint/marketability-reports-get): the valuation document a similarity report feeds.
+- [List marketability reports](/api-reference/endpoint/marketability-reports-list): your valuation documents.
+- [Get one of your properties](/api-reference/endpoint/assets-get): the asset a report values.
+- [Export a marketability report](/api-reference/endpoint/marketability-export): the valuation as PDF or Word.

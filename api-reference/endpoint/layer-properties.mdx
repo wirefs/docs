@@ -1,0 +1,185 @@
+---
+title: "Get map layer data for a point"
+description: "One fact about a coordinate from a map layer: its KAEK, its town-planning rules, its seismic zone, flood or wildfire risk, or its country."
+openapi: "GET /api/layer-properties/"
+---
+
+## Overview
+
+Answers one question about a coordinate, chosen with `layer`. Each layer returns a small object with a fixed set of fields:
+
+| `layer` | What it tells you | Fields | Coverage |
+| ------- | ----------------- | ------ | -------- |
+| `parcels` | The KAEK of the Greek cadastral parcel at the point. A KAEK is the Hellenic Cadastre's 12-digit code for a land parcel. | `kaek` | Greece |
+| `building_blocks` | The town-planning rules for the building block (οικοδομικό τετράγωνο, *OT*) at the point: land use, coverage ratio, building coefficient, maximum height, and the decision and Government Gazette (ΦΕΚ) that set them. The data comes from e-Poleodomia, the Greek state's town-planning registry. | `valid`, `study`, `pe_code`, `ot_number`, `ot_code`, `max_height`, `landuse`, `fek_file`, `code_eslta`, `cov_ratio`, `build_coef`, `dec_no`, `dec_type`, `fek` | Greece, inside approved town plans |
+| `seismic_zones` | The seismic hazard zone at the point. | `zone_name` | Greece |
+| `floods` | Whether the point lies in a mapped flood zone. | `risk_indicator` | Greece |
+| `wildfire` | The wildfire danger class at the point. | `risk` | Greece |
+| `country` | The country the point is in. | `country` | Worldwide |
+
+Ask Wire's Greece GIS service answers every layer except `country`. `country` comes from a Mapbox map query, which takes the nearest country boundary within 100 metres of the point.
+
+Fields with no value are left out rather than returned as `null`. An empty object `{}` means the layer has nothing at that point, for example no parcel at sea or no building block outside a town plan. `floods` is the exception: it always returns `risk_indicator`, `true` or `false`.
+
+The data is reference data, the same for every caller and not tied to your organisation. Each call reaches external map services and Ask Wire doesn't cache the result, so store answers you'll reuse.
+
+Ask Wire uses the same `building_blocks` data to fill the zoning section of Greek valuations (`zoning_data` on [Get a marketability report](/api-reference/endpoint/marketability-reports-get)). The `kaek` links to [Search a parcel by KAEK](/api-reference/endpoint/kaek-search) and to the `kaek` filter of [List Greek building permits](/api-reference/endpoint/building-permits-list).
+
+---
+
+## When to use it
+
+- "What is the KAEK of this property?" Use `layer=parcels` with the property's coordinates, for example an asset's `latitude` and `longitude`.
+- "What can be built here?" Use `layer=building_blocks` and read `landuse`, `cov_ratio`, `build_coef` and `max_height`.
+- "Is this property in a flood zone, a high wildfire-risk area, or a high seismic zone?" Use `floods`, `wildfire` or `seismic_zones`.
+- "Is this point in Greece or Cyprus?" Use `layer=country` before choosing between the `/api/` (Greece) and `/core/` (Cyprus) endpoints.
+
+Use something else when:
+
+- You want the full cadastral record of the parcel (main use, area, perimeter), objective tax zone values or crime statistics: [Get GIS layer data for a point](/api-reference/endpoint/gis-layers). Its parcel layer is called `parcel`, not `parcels`.
+- You have an address, not coordinates: [Geocode an address](/api-reference/endpoint/geocode-address). With `kaek=true` it returns the KAEK in the same call.
+- You want the region, municipality and neighbourhood of a point: [Locate a coordinate](/api-reference/endpoint/locate).
+- The property is in Cyprus: only `country` covers Cyprus. Use the Cyprus cadastral endpoints, such as [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Query parameters
+
+| Parameter   | Type   | Required | Values/format | Description |
+| ----------- | ------ | -------- | ------------- | ----------- |
+| `layer`     | string | Yes      | `parcels`, `building_blocks`, `seismic_zones`, `floods`, `wildfire`, `country` | The layer to query. Case-sensitive. One layer per request. |
+| `latitude`  | number | Yes      | WGS84 decimal degrees | Latitude of the point. |
+| `longitude` | number | Yes      | WGS84 decimal degrees | Longitude of the point. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/layer-properties/?layer=building_blocks&latitude=37.9758324&longitude=23.7318556" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+A flat JSON object whose fields depend on `layer`. Verified against live responses on 1 December 2026 for Ermou 15, Athens.
+
+`layer=building_blocks`:
+
+```json
+{
+  "valid": "13/01/1936",
+  "study": "Περί μερικής αναθεωρήσεως του σχεδίου της πόλεως Αθηνών κατά την συνοικίαν Πλάκας",
+  "pe_code": "B",
+  "ot_number": "60006",
+  "max_height": 15.0,
+  "landuse": "Hyperlocal municipal center",
+  "fek_file": "http://epoleodomia.terra.gr/FEK/060658FT000053XXA-1936.pdf",
+  "code_eslta": 450100,
+  "cov_ratio": "3",
+  "ot_code": 48190,
+  "dec_no": "82915",
+  "dec_type": "Royal Decree",
+  "fek": "53/Α/1936-01-25"
+}
+```
+
+The other layers, verified the same day:
+
+| `layer` | Point | Response |
+| ------- | ----- | -------- |
+| `parcels` | Ermou 15, Athens | `{"kaek": "050095844013"}` |
+| `seismic_zones` | Ermou 15, Athens | `{"zone_name": "Χαμηλή"}` |
+| `floods` | Ermou 15, Athens | `{"risk_indicator": true}` |
+| `wildfire` | Ermou 15, Athens | `{"risk": "High"}` |
+| `country` | Ermou 15, Athens | `{"country": "Greece"}` |
+| `country` | Nicosia, Cyprus | `{"country": "Cyprus"}` |
+| `parcels` | At sea (`37.5`, `24.5`) | `{}` |
+| `floods` | At sea (`37.5`, `24.5`) | `{"risk_indicator": false}` |
+
+### `parcels` object
+
+| Field  | Type   | Description |
+| ------ | ------ | ----------- |
+| `kaek` | string | The parcel's 12-digit KAEK. Keep it as a string: it can start with `0`. Absent when no parcel covers the point. |
+
+### `building_blocks` object
+
+Every field is optional and is left out when the plan doesn't record it. Values are published by e-Poleodomia and passed through, so Greek and English text can mix.
+
+| Field        | Type    | Description |
+| ------------ | ------- | ----------- |
+| `ot_number`  | string  | Number of the building block (OT) as shown on the town plan. |
+| `ot_code`    | integer | e-Poleodomia's numeric ID for the building block. |
+| `landuse`    | string  | Land-use designation of the block, in English, for example `Hyperlocal municipal center`. |
+| `cov_ratio`  | string  | Coverage ratio (ποσοστό κάλυψης): how much of a plot may be built on, as published. Kept as text because formats vary between plans. |
+| `build_coef` | string  | Building coefficient (συντελεστής δόμησης): total floor area allowed per m² of plot, as published. Kept as text. |
+| `max_height` | number  | Maximum building height, in metres. |
+| `valid`      | string  | Date the plan took effect, `DD/MM/YYYY`. |
+| `study`      | string  | Title of the planning act or study, usually in Greek. |
+| `dec_type`   | string  | Type of decision that approved the plan, for example `Royal Decree`. |
+| `dec_no`     | string  | Number of that decision. |
+| `fek`        | string  | Government Gazette (ΦΕΚ) reference: issue number, series and publication date, for example `53/Α/1936-01-25`. |
+| `fek_file`   | string  | URL of the Gazette issue as a PDF. |
+| `pe_code`    | string  | Planning-area code from e-Poleodomia, for example `B`. |
+| `code_eslta` | integer | Hellenic Statistical Authority (ELSTAT) code of the area. It matches the `code` of the municipal unit in [Locate a coordinate](/api-reference/endpoint/locate) (`450100` is Athens). |
+
+### `seismic_zones` object
+
+| Field       | Type   | Description |
+| ----------- | ------ | ----------- |
+| `zone_name` | string | Name of the seismic hazard zone, in Greek, for example `Χαμηλή` (low). Absent when no zone covers the point. |
+
+### `floods` object
+
+| Field            | Type    | Description |
+| ---------------- | ------- | ----------- |
+| `risk_indicator` | boolean | `true` when the point lies inside a mapped flood-risk zone, `false` when it doesn't. Always present. It is a yes/no flag, not a probability or depth. |
+
+### `wildfire` object
+
+| Field  | Type   | Description |
+| ------ | ------ | ----------- |
+| `risk` | string | Wildfire danger class of the area, in English, for example `High`. Absent when no class covers the point. |
+
+### `country` object
+
+| Field     | Type   | Description |
+| --------- | ------ | ----------- |
+| `country` | string | English name of the country, for example `Greece` or `Cyprus`. Absent when no country boundary lies within 100 m (for example far out at sea). |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400`  | `layer`, `latitude` or `longitude` is missing or empty. | `{"error": "Missing required parameters: latitude, longitude, or layer"}` |
+| `400`  | `latitude` or `longitude` is not a number. | `{"error": "Invalid latitude or longitude format"}` |
+| `400`  | `layer` is not one of the six values. | `{"error": "Unsupported mapbox layer type. Supported types are: parcels, building_blocks, seismic_zones, floods, wildfire, country"}` |
+| `403`  | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403`  | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `500`  | A map service is unreachable or returned an error. The message names Mapbox for every layer, including those the GIS service answers. | `{"error": "Error connecting to Mapbox API"}` |
+| `500`  | Any other failure while reading the layer. | `{"error": "An unexpected error occurred"}` |
+
+---
+
+## Related endpoints
+
+- [Get GIS layer data for a point](/api-reference/endpoint/gis-layers): the full cadastral parcel record, objective tax zone values and crime statistics.
+- [Search a parcel by KAEK](/api-reference/endpoint/kaek-search): boundary and area of the parcel behind a `kaek`.
+- [Geocode an address](/api-reference/endpoint/geocode-address): coordinates (and KAEK) for an address.
+- [Locate a coordinate](/api-reference/endpoint/locate): administrative divisions containing the point.
+- [List nearby points of interest](/api-reference/endpoint/points-of-interest): amenities around the point.
+- [Get a marketability report](/api-reference/endpoint/marketability-reports-get): Greek valuations carry the same zoning data.
+- [List Greek building permits](/api-reference/endpoint/building-permits-list): permits filtered by `kaek`.

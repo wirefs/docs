@@ -1,0 +1,498 @@
+---
+title: "Get a Cyprus property transaction"
+description: "One recorded property sale in Cyprus in full: prices, dates, Land Registry file, and every property sold with its parcel, zoning and records."
+openapi: "GET /core/transactions/{id}/"
+---
+
+## Overview
+
+Returns one Cyprus *transaction*: a property sale recorded with the Department of Lands and Surveys (the Land Registry), either a contract of sale (`cos`) or a completed transfer of title (`sale`). See [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search) for what a transaction is. The detail adds everything the search leaves out:
+
+- **Prices**: the declared `sale_price`, the `accepted_price` when the Land Registry recorded one, `price_per_square_meter`, `price_per_buildable_square_meter`, and the share of the property sold (`share_sold`).
+- **Dates**: `agreement_date` (when the sale was agreed), `acceptance_date` (when the Land Registry accepted the record) and `cleansed_date` (Ask Wire's cleaned sale date, used by every search filter).
+- **The Land Registry file**: `dlo_file`, `dlo_file_number` and `dlo_file_year` (the District Lands Office file), `reference` and `remarks`.
+- **New-build link**: `source` is `Brochure` when Ask Wire linked the sale to a unit of a new-build project. Then `developer`, `project_id` and `project_unit_id` are set, and assets carry `project_name`.
+- **The properties, in full**: each asset as it was when sold (areas, rooms, floor, condition), its place as district, village and quarter objects, its title-deed `registrations`, the cadastral parcels under it (`property_parcels`, with boundary, planning zones and Land Registry valuations), and the Land Registry property records behind it (`properties`).
+
+The detail reads live data, so it can show a sale that [the search](/api-reference/endpoint/cy-transactions-search) will only list after its daily rebuild. Unlike the search, it shows every property of the deal, not just those matching a filter.
+
+### Access checks
+
+Ask Wire runs these checks in order. Your token carries its user's permissions and licence.
+
+1. Your account needs the extended-transactions permission, or you get `403 {"detail": "Don't have permission"}`.
+2. An unknown ID returns `404`.
+3. Your organisation needs an active Cyprus contract (organisations not yet moved to contracts pass). Otherwise you get `403 {"error": "Access context could not be resolved for this request."}`.
+4. At least one of the transaction's properties must be in a district you're licensed for. A transaction with no known district is visible only with access to every district. Otherwise you get `403`.
+5. Unless your account may read the latest transactions, a sale with a `cleansed_date` in roughly the last six months (180 days by default) returns `403`.
+
+Two permissions then shape the response:
+
+- **Brochure data.** For a `Brochure` record, without the brochure-transactions permission the response leaves out `dlo_file_number`, `dlo_file_year`, `price_per_square_meter`, `price_per_buildable_square_meter`, `developer` and `weighted_area`. Each asset also loses `build_area`, `weighted_area`, `covered_veranda_area`, `uncovered_veranda_area`, `floor`, `flat_number`, `bedrooms` and `project_name`. Other records are unaffected. These fields are marked *Restricted* below.
+- **Price index.** With the price-index permission, the response adds `adj_price_declared` and `adj_price_accepted`, described below. Without it, the two fields are absent.
+
+---
+
+## When to use it
+
+- "Show me this sale." Display a sale from the search results with full property details.
+- "Which plot is this sale on, and how is it zoned?" Read `property_parcels`, with the boundary, `zone_assignments` and building ratios.
+- "What would this sale be worth today?" Read `adj_price_declared`, if your account has the price-index permission.
+- "Which new-build project and unit was this?" Read `project_id` and `project_unit_id`, then open [Get a Cyprus project](/api-reference/endpoint/cy-projects-get).
+- Follow a unit's `latest_transaction` from [List units of a Cyprus project](/api-reference/endpoint/cy-project-units).
+
+Use something else when:
+
+- You're looking for sales by area, price or date: [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search).
+- You want market statistics: [Cyprus sales activity](/api-reference/endpoint/cy-sales-activity).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Path parameters
+
+| Parameter | Type   | Description |
+| --------- | ------ | ----------- |
+| `id`      | string | Transaction ID (`txn-…`), for example `txn-ag5irH3nQ`. From [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search), or a unit's `latest_transaction` in [List units of a Cyprus project](/api-reference/endpoint/cy-project-units). |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/transactions/txn-ag5irH3nQ/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (`assets` shortened to one of two items, geometries elided; the caller had the brochure-transactions permission but not the price-index permission):
+
+```json
+{
+  "id": "txn-ag5irH3nQ",
+  "kind": "cos",
+  "category": "Open Market",
+  "sale_price": 190000.0,
+  "share_numerator_updated": 1,
+  "share_denominator_updated": 1,
+  "share_sold": 1.0,
+  "remarks": "ΔΙΑΜΕΡΙΣΜΑ ΑΡ. 102 ΣΤΟΝ ΠΡΩΤΟ ΟΡΟΦΟ ΜΕ Χ.Σ.102 ΚΑΙ ΑΠΟΘΗΚΗ 102 (SERENITY RESIDENCE BLOCK D)  ΠΛΕΟΝ 19% ΦΠΑ (36.100E) ΕΠΗΡΕΑΖΕΙ ΚΑΙ ΑΛΛΗ ΕΓΓΡΑΦΗ\nΔΙΑΜΕΡΙΣΜΑ ΑΡ. 102 ΣΤΟΝ ΠΡΩΤΟ ΟΡΟΦΟ ΜΕ Χ.Σ.102 ΚΑΙ ΑΠΟΘΗΚΗ 102 (SERENITY RESIDENCE BLOCK D)  ΠΛΕΟΝ 19% ΦΠΑ (36.100E) ΕΠΗΡΕΑΖΕΙ ΚΑΙ ΑΛΛΗ ΕΓΓΡΑΦΗ",
+  "accepted_price": null,
+  "acceptance_date": "2026-04-17T00:00:00Z",
+  "agreement_date": "2026-04-06T00:00:00Z",
+  "dlo_file": "ΠΩΕ",
+  "dlo_file_number": 1159,
+  "dlo_file_year": 2026,
+  "percent_delta": null,
+  "assets": [
+    {
+      "kind": "apartment",
+      "build_area": 80.0,
+      "land_area": 1447.0,
+      "district": {
+        "id": "dst-74x5Pafy7",
+        "code": "4",
+        "name_en": "Larnaka",
+        "name_gr": "Λάρνακα"
+      },
+      "village": {
+        "id": "vlg-GuusgJCGC",
+        "code": "10",
+        "name_en": "Aradippou, Aradippou",
+        "name_gr": "Αραδίππου, Αραδίππου",
+        "district_code": "4",
+        "urban_degree": 1
+      },
+      "quarter": {
+        "id": "qrt-TpuHyHBFU",
+        "code": "1",
+        "name_en": "Agios Fanourios",
+        "name_gr": "Άγιος Φανούριος",
+        "district_code": "4",
+        "village_code": "10"
+      },
+      "weighted_area": 86.93,
+      "covered_veranda_area": 21.0,
+      "uncovered_veranda_area": null,
+      "swimming_pool_area": null,
+      "mezzanine_area": null,
+      "semi_basement_area": null,
+      "basement_area": null,
+      "floor": 1,
+      "building_floors": null,
+      "flat_number": "D102",
+      "bedrooms": 2,
+      "bathrooms": 2,
+      "parking_spaces": null,
+      "construction_year": null,
+      "renovation_year": null,
+      "view": null,
+      "frame_type": null,
+      "condition": null,
+      "unit_class": null,
+      "has_swimming_pool": null,
+      "has_garden": null,
+      "has_title_deed": null,
+      "has_road_access": null,
+      "project_name": "SERENITY RESIDENCES",
+      "registrations": [
+        {
+          "block": "0",
+          "number": "4996"
+        }
+      ],
+      "property_parcels": [
+        {
+          "id": "pcl-LKf8PKkW9",
+          "feature_id": "feat-eDd3LokkW",
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": "…"
+          },
+          "coordinates": {
+            "latitude": 34.93429843122046,
+            "longitude": 33.59875747130922
+          },
+          "zone_assignments": [
+            {
+              "percentage": 1.0,
+              "zone": {
+                "name": "Κα6",
+                "max_building_floors": 2,
+                "max_building_height": 10.0,
+                "coverage_ratio": 0.5,
+                "building_ratio": 0.9,
+                "classification": "residential"
+              }
+            }
+          ],
+          "sheet": "40",
+          "plan": "55E1",
+          "parcel_number": "2079",
+          "parcel_block": "5",
+          "registration_block": "0",
+          "registration_number": "4996",
+          "area": 1447.0,
+          "buildable_area": 1302.3,
+          "actual_use": null,
+          "access_type": "registered_road",
+          "road_site_relation": "facade_only",
+          "road_level": "same_level",
+          "shape": "normal",
+          "view": "normal",
+          "environment": "normal",
+          "obstacle": "no_obstacle",
+          "nuisance": "no_nuisance",
+          "district_code": "4",
+          "village_code": "10",
+          "quarter_code": "1",
+          "coastline_distance": 3842.36982883,
+          "external_id": "12158344",
+          "dls_value_2013": 340000.0,
+          "dls_value_2018": 283400.0,
+          "dls_value_2021": 283400.0,
+          "location": "ΣΠΗΛΙΟΣ ΒΑΘΥΣ",
+          "sub_property_categories": "[\"Parcel\"]",
+          "sub_property_kinds": "[\"BUILDING SITE\"]",
+          "street_code": null,
+          "postal_code": null,
+          "is_preserved": false,
+          "is_ancient": false,
+          "is_depressed": false,
+          "is_common_property": false,
+          "occupation_status": 1,
+          "trees": null,
+          "sewage_code": 1,
+          "last_seen_at": "2026-08-25T23:27:08.803384Z",
+          "latitude": 34.93429843122046,
+          "longitude": 33.59875747130922,
+          "is_active": true,
+          "deactivated_at": null,
+          "deactivation_reason": null,
+          "modified_at": "2026-08-25T23:27:08.805200Z",
+          "created_at": "2021-10-31T21:38:19.093388Z",
+          "feature": "feat-eDd3LokkW",
+          "cadastral_plan": "cad-plan-iUjq9ghno"
+        }
+      ],
+      "properties": [
+        {
+          "id": "pro-4oYAkPpX3",
+          "property_registrations": [
+            {
+              "registration_block": "0",
+              "registration_number": "4996"
+            }
+          ],
+          "latest_value_estimate": {
+            "id": "pve-TeDvhCQT7",
+            "point_estimate": 286494.0,
+            "min_estimate": 257844.6,
+            "max_estimate": 315143.4,
+            "as_of_date": "2022-10-07",
+            "created_at": "2022-10-07T11:40:35.856308Z",
+            "modified_at": "2022-10-07T11:40:35.856320Z",
+            "property": "pro-4oYAkPpX3"
+          },
+          "kind": "plot",
+          "district_code": "4",
+          "village_code": "10",
+          "quarter_code": "1",
+          "latitude": 34.93429843122046,
+          "longitude": 33.59875747130922,
+          "build_area": null,
+          "covered_veranda_area": null,
+          "uncovered_veranda_area": null,
+          "land_area": 1447.0,
+          "swimming_pool_area": null,
+          "mezzanine_area": null,
+          "semi_basement_area": null,
+          "basement_area": null,
+          "weighted_area": null,
+          "floor": null,
+          "building_floors": null,
+          "bedrooms": null,
+          "bathrooms": null,
+          "parking_spaces": null,
+          "construction_year": null,
+          "renovation_year": null,
+          "view": null,
+          "frame_type": null,
+          "condition": null,
+          "unit_class": null,
+          "has_swimming_pool": false,
+          "has_garden": null,
+          "has_road_access": true,
+          "external_id": "pcl-12158344",
+          "block_id": null,
+          "dls_value_2013": 340000.0,
+          "dls_value_2018": 283400.0,
+          "dls_value_2021": 283400.0,
+          "parking_type": null,
+          "renovation_type": null,
+          "disability": null,
+          "is_legal": true,
+          "house_number": null,
+          "flat_number": null,
+          "actual_use": null,
+          "access_rel_code": null,
+          "tourist_class": null,
+          "storey_height": null,
+          "eaves_height": null,
+          "outer_shop_code": null,
+          "main_unit_area": null,
+          "administrative_area": null,
+          "ancillary_area": null,
+          "outbuilding_area": null,
+          "ground_floor_area": null,
+          "first_floor_area": null,
+          "other_floor_area": null,
+          "showroom_area": null,
+          "kitchen_area": null,
+          "other_room_area": null,
+          "garden_area": null,
+          "building_type": null,
+          "building_name": null,
+          "building_units": null,
+          "dwelling_area": null,
+          "store_area": null,
+          "shed_area": null,
+          "livestock_area": null,
+          "last_seen_at": "2026-08-29T23:45:15.141445Z",
+          "deleted_at": null,
+          "sub_property_id": null,
+          "modified_at": "2026-08-29T23:45:15.233554Z",
+          "created_at": "2021-12-21T20:31:56.041382Z",
+          "building": null,
+          "parcels": ["pcl-LKf8PKkW9"]
+        }
+      ]
+    }
+  ],
+  "modified_at": "2026-08-11T12:19:00.791120Z",
+  "created_at": "2026-05-21T09:37:31.280347Z",
+  "cleansed_date": "2026-04-06T00:00:00Z",
+  "reference": "cos-4-ΠΩΕ-1159-2026-1",
+  "source": "Brochure",
+  "price_per_square_meter": 2256.5,
+  "price_per_buildable_square_meter": null,
+  "developer": "Africanos Property Developers",
+  "weighted_area": 0.0,
+  "project_unit_id": 17635,
+  "project_id": 1573
+}
+```
+
+In this example the project is still under construction, and the Land Registry record behind the apartment is the building plot (`kind` `plot`), not a finished flat.
+
+Prices and areas are numbers in this endpoint, unlike the search, which returns decimal strings.
+
+### Transaction object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | string | Transaction ID (`txn-…`). |
+| `reference` | string | Unique reference of the record. In the example it combines the kind, the district code, the District Lands Office file and a sequence number. |
+| `kind` | string | `cos` (contract of sale deposited with the Land Registry) or `sale` (completed transfer of title). |
+| `category` | string | `Open Market`, `Bank Restructuring`, `Swap` or `Antiparoxi` (land-for-flats exchange). Only `Open Market` reflects ordinary market prices. |
+| `source` | string \| null | `null` for a plain Land Registry record. `Brochure` when Ask Wire linked the sale to a new-build project unit. |
+| `developer` | string \| null | Developer of the linked project. *Restricted.* |
+| `project_id` | integer \| null | Linked project, for [Get a Cyprus project](/api-reference/endpoint/cy-projects-get). |
+| `project_unit_id` | integer \| null | Linked unit, the `id` in [List units of a Cyprus project](/api-reference/endpoint/cy-project-units). |
+| `sale_price` | number | Declared price of the whole deal, in euros. |
+| `accepted_price` | number \| null | Price accepted by the Land Registry, in euros, when recorded. |
+| `percent_delta` | string \| null | A percentage difference recorded with the sale, as text. |
+| `price_per_square_meter` | number \| null | Price per m², in euros. *Restricted.* |
+| `price_per_buildable_square_meter` | number \| null | Price per m² of buildable area, in euros. *Restricted.* |
+| `weighted_area` | number \| null | Weighted area of the deal, in m². Can be `0` when not computed. *Restricted.* |
+| `share_numerator_updated`, `share_denominator_updated` | integer \| null | The share sold, as a fraction. |
+| `share_sold` | number | The share as a decimal (`1.0` = the whole property; `0.5` = half). `1.0` when the share is unknown. |
+| `agreement_date` | datetime \| null | When the sale was agreed. |
+| `acceptance_date` | datetime | When the Land Registry accepted the record. |
+| `cleansed_date` | datetime \| null | Ask Wire's cleaned sale date. The search filters and the latest-transactions rule use it. |
+| `dlo_file` | string | District Lands Office file type, for example `ΠΩΕ`. |
+| `dlo_file_number`, `dlo_file_year` | integer | District Lands Office file number and year. *Restricted.* |
+| `remarks` | string \| null | Land Registry remarks, usually in Greek capitals. They can describe the units, storage rooms and parking spaces sold. |
+| `assets` | array | Every property sold. See [Asset object](#asset-object). |
+| `adj_price_declared` | integer \| null | Only with the price-index permission. `sale_price` brought to today's prices: multiplied by the ratio between Ask Wire's latest quarterly median price and the median in the sale's quarter, for the same property type, district and area type (urban or rural). Rounded to whole euros. `null` when the index has no figure. |
+| `adj_price_accepted` | integer \| null | Only with the price-index permission. `accepted_price` adjusted the same way. |
+| `created_at`, `modified_at` | datetime | When Ask Wire created and last updated the record. |
+
+### Asset object
+
+One property as it was when sold.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `kind` | string | `house`, `apartment`, `field`, `plot`, `office`, `retail`, `warehouse` or `other`. |
+| `district` | object \| null | `id` (`dst-…`), `code`, `name_en`, `name_gr`. |
+| `village` | object \| null | `id` (`vlg-…`, for [Get a Cyprus village or municipality](/api-reference/endpoint/cy-village)), `code`, `name_en`, `name_gr`, `district_code`, `urban_degree` (`1` urban to `3` rural). |
+| `quarter` | object \| null | `id` (`qrt-…`, for [Get a Cyprus quarter](/api-reference/endpoint/cy-quarter)), `code`, `name_en`, `name_gr`, `district_code`, `village_code`. |
+| `registrations` | array | Title-deed references of what was sold: objects with `block` and `number` (strings). Pass them to [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration). |
+| `build_area` | number \| null | Build area, in m². *Restricted.* |
+| `land_area` | number \| null | Land area, in m². For apartments it isn't private land. |
+| `weighted_area` | number \| null | Build area plus a share of the veranda areas, in m². *Restricted.* |
+| `covered_veranda_area`, `uncovered_veranda_area` | number \| null | Veranda areas, in m². *Restricted.* |
+| `swimming_pool_area`, `mezzanine_area`, `semi_basement_area`, `basement_area` | number \| null | Other areas, in m². |
+| `floor` | integer \| null | Floor of the unit. *Restricted.* |
+| `flat_number` | string \| null | Flat number. *Restricted.* |
+| `bedrooms` | integer \| null | Bedrooms. *Restricted.* |
+| `building_floors`, `bathrooms`, `parking_spaces` | integer \| null | Floors in the building, bathrooms, parking spaces. |
+| `construction_year`, `renovation_year` | integer \| null | Years built and renovated. |
+| `view`, `frame_type`, `condition`, `unit_class` | string \| null | Quality descriptors, for example `normal`, `good` or `class_b`. |
+| `has_swimming_pool`, `has_garden`, `has_title_deed`, `has_road_access` | boolean \| null | Features. |
+| `project_name` | string \| null | New-build project the unit belongs to. *Restricted.* |
+| `property_parcels` | array | Cadastral parcels under the property. See [Parcel object](#parcel-object). |
+| `properties` | array | Land Registry property records behind the asset. See [Property object](#property-object). |
+
+### Parcel object
+
+A plot of land in the cadastre, as in [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel).
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | string | Parcel ID (`pcl-…`). Pass it as `parcel_id` to the search endpoints. |
+| `feature_id`, `feature` | string \| null | ID of the parcel's map feature (the same value twice). |
+| `cadastral_plan` | string \| null | ID of the cadastral plan record (`cad-plan-…`). |
+| `geometry` | object \| null | Boundary as GeoJSON, `[longitude, latitude]`. |
+| `latitude`, `longitude` | number \| null | A point in the parcel, WGS84. |
+| `coordinates` | object \| null | The same point as `{latitude, longitude}`. |
+| `sheet`, `plan`, `parcel_block`, `parcel_number` | string \| null | Map reference: sheet, plan, block on the plan and parcel number. |
+| `registration_block`, `registration_number` | string \| null | Title-deed reference. |
+| `district_code`, `village_code`, `quarter_code` | string \| null | Place codes. |
+| `location` | string \| null | Local place name, in Greek. |
+| `street_code`, `postal_code` | string \| null | Street code and postcode. |
+| `area` | number \| null | Parcel area, in m². |
+| `buildable_area` | number \| null | Floor area the zoning allows, in m². |
+| `zone_assignments` | array | Planning zones on the parcel: `percentage` (share of the parcel in the zone, `1.0` = all of it) and `zone`. See [Zone object](#zone-object). |
+| `coastline_distance` | number \| null | Distance to the coastline, in metres. |
+| `dls_value_2013`, `dls_value_2018`, `dls_value_2021` | number \| null | The Land Registry's general valuation of the parcel at 2013, 2018 and 2021 prices, in euros. |
+| `access_type` | string \| null | Road access, for example `registered_road`. |
+| `road_site_relation`, `road_level` | string \| null | How the parcel meets the road, for example `facade_only`, `same_level`. |
+| `shape`, `view`, `environment`, `obstacle`, `nuisance`, `trees`, `actual_use` | string \| null | Parcel descriptors, for example `normal`, `no_obstacle`, `no_nuisance`. |
+| `sub_property_categories` | string \| null | JSON-encoded array of the kinds of Land Registry records on the parcel, for example `"[\"Unit\", \"Building\", \"Parcel\"]"`. Parse it. |
+| `sub_property_kinds` | string \| null | JSON-encoded array of those records' descriptions, in Land Registry wording, for example `"[\"BUILDING SITE\"]"`. |
+| `is_preserved`, `is_ancient`, `is_depressed`, `is_common_property` | boolean | Land Registry flags: listed building, ancient monument, depressed area, common property. |
+| `occupation_status`, `sewage_code` | integer \| null | Land Registry codes. |
+| `external_id` | string \| null | The Land Registry's own parcel ID. |
+| `is_active` | boolean | Whether the parcel is current in the cadastre. |
+| `deactivated_at`, `deactivation_reason` | datetime / string \| null | When and why it stopped being current, for example after a split or merge. |
+| `last_seen_at`, `created_at`, `modified_at` | datetime | When Ask Wire last saw the parcel in the source data, created and updated the record. |
+
+### Zone object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `name` | string \| null | Planning-zone code, in Greek, for example `Κα6`. Pass it as `zone_name` to the search endpoints. |
+| `classification` | string \| null | `residential`, `touristic`, `commercial`, `husbandry`, `industrial`, `agricultural`, `public_uses`, `mixed_uses`, `protection_zone`, `offices` or `other`. |
+| `building_ratio` | number | Maximum building density: buildable floor area divided by plot area (`0.9` = 90%). |
+| `coverage_ratio` | number | Maximum share of the plot a building may cover (`0.5` = 50%). |
+| `max_building_floors` | integer | Maximum floors. |
+| `max_building_height` | number | Maximum height, in metres. |
+
+### Property object
+
+A Land Registry property record (a unit, a building or a plot) that the asset maps to. One asset can map to several.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | string | Property ID (`pro-…`). |
+| `external_id`, `sub_property_id` | string \| null | Land Registry references of the record. |
+| `property_registrations` | array | Title-deed references: `registration_block` and `registration_number`. |
+| `latest_value_estimate` | object \| null | Ask Wire's latest automated value estimate: `point_estimate`, `min_estimate` and `max_estimate` (euros), `as_of_date`, plus `id`, `property`, `created_at` and `modified_at`. |
+| `kind` | string | `house`, `apartment`, `field`, `plot`, `office`, `retail`, `warehouse` or `other`. |
+| `actual_use` | string \| null | Use in Land Registry wording, for example `GROUND STOREYED CONTIGUOUS RESIDENCE AND YARD`. |
+| `district_code`, `village_code`, `quarter_code` | string \| null | Place codes. |
+| `latitude`, `longitude` | number \| null | Location, WGS84. |
+| `parcels` | string array | Parcel IDs (`pcl-…`) the record sits on. |
+| `building`, `block_id` | string \| null | Ask Wire building ID (`bld-…`) and the Land Registry building block ID. |
+| `building_type`, `building_name` | string \| null | Building descriptors. |
+| `building_units`, `building_floors` | integer \| null | Units and floors in the building. |
+| `house_number`, `flat_number` | string \| null | Address numbers. |
+| `floor`, `bedrooms`, `bathrooms`, `parking_spaces` | integer \| null | Unit details. |
+| `parking_type` | string \| null | Parking type. |
+| `construction_year`, `renovation_year` | integer \| null | Years built and renovated. |
+| `renovation_type`, `view`, `condition`, `unit_class`, `frame_type`, `tourist_class`, `disability` | string \| null | Descriptors, for example `normal`, `good`, `class_b`. |
+| `is_legal` | boolean \| null | Legality flag from the source data. |
+| `has_swimming_pool`, `has_garden`, `has_road_access` | boolean \| null | Features. |
+| `access_rel_code`, `outer_shop_code` | string \| null | Land Registry codes. |
+| `build_area`, `land_area`, `weighted_area`, `covered_veranda_area`, `uncovered_veranda_area`, `swimming_pool_area`, `mezzanine_area`, `semi_basement_area`, `basement_area` | number \| null | Areas, in m². |
+| `main_unit_area`, `administrative_area`, `ancillary_area`, `outbuilding_area`, `ground_floor_area`, `first_floor_area`, `other_floor_area`, `showroom_area`, `kitchen_area`, `other_room_area`, `garden_area`, `dwelling_area`, `store_area`, `shed_area`, `livestock_area` | number \| null | Area breakdown from the Land Registry, in m². Mostly `null`. |
+| `storey_height`, `eaves_height` | number \| null | Heights, in metres. |
+| `dls_value_2013`, `dls_value_2018`, `dls_value_2021` | number \| null | Land Registry general valuation at 2013, 2018 and 2021 prices, in euros. |
+| `last_seen_at`, `deleted_at` | datetime \| null | When Ask Wire last saw the record in the Land Registry data, and when it disappeared from it. |
+| `created_at`, `modified_at` | datetime | Record timestamps. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403` | The token is missing, invalid or revoked. | `{"detail": "Invalid API token"}` |
+| `403` | Your account lacks the extended-transactions permission. | `{"detail": "Don't have permission"}` |
+| `403` | Your organisation has no active Cyprus contract. | `{"error": "Access context could not be resolved for this request."}` |
+| `403` | None of the transaction's properties is in your licensed districts. | `{"detail": "Unauthorized access to transaction outside your licensed districts."}` |
+| `403` | The sale is too recent for your account. | `{"detail": "Unauthorized access to latest transactions."}` |
+| `404` | No transaction has this ID. | `{"detail": "No Transaction matches the given query."}` |
+
+---
+
+## Related endpoints
+
+- [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search): find transaction IDs.
+- [Get a Cyprus project](/api-reference/endpoint/cy-projects-get) and [List units of a Cyprus project](/api-reference/endpoint/cy-project-units): the new-build project and unit behind a `Brochure` sale.
+- [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration) and [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel): resolve the title-deed and map references.
+- [Get a Cyprus village or municipality](/api-reference/endpoint/cy-village) and [Get a Cyprus quarter](/api-reference/endpoint/cy-quarter): the place, with census figures.
+- [Cyprus sales activity](/api-reference/endpoint/cy-sales-activity): the market around the sale.

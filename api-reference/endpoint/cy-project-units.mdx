@@ -1,0 +1,199 @@
+---
+title: "List units of a Cyprus project"
+description: "The apartments, houses or offices of one new-build project, with asking prices and the recorded sale matched to each."
+openapi: "GET /core/projects/{id}/units/"
+---
+
+## Overview
+
+A *unit* is one saleable home or space inside a [project](/api-reference/endpoint/cy-projects-list): an apartment, a house or an office. Ask Wire collects units from the developer's material, such as brochures and price lists, and matches them to sales recorded with the Land Registry.
+
+Each unit holds:
+
+- **Which unit it is**: `unit_no` and `block_no`, as the developer labels them (for example unit `102` in block `D`), plus `kind` and `sub_kind`.
+- **What it offers**: `floor_number`, `bedrooms`, `bathrooms`, `number_of_parking_spaces`, `garden`, `pool` and `sea_view`.
+- **How big it is**: `build_area`, `covered_veranda_area`, `auxiliary_area` and `weighted_area`, in m².
+- **What the developer asks**: `asking_price` and `rent_price`, in euros, and the published `status` (for example `Available` or `Sold`).
+- **What it sold for**: when Ask Wire has matched the unit to a recorded sale, `latest_transaction` is the sale's ID, with its `transaction_price`, `agreement_date` and `latest_transaction_cleansed_date`. Open the full sale with [Get a Cyprus property transaction](/api-reference/endpoint/cy-transactions-get).
+
+`status` comes from the developer and `latest_transaction` from the Land Registry match, so they don't always agree. A unit can show `Sold` with no matched sale yet. The project's `units_sold` in [List Cyprus projects](/api-reference/endpoint/cy-projects-list) counts units with a matched sale.
+
+### Which projects you see
+
+The same access list as [List Cyprus projects](/api-reference/endpoint/cy-projects-list#which-projects-you-see) applies. A project that doesn't exist and a project outside your access list both return `404 {"detail": "Project not found"}`.
+
+### Pagination and order
+
+The response is paginated: `{ count, next, previous, results }`, 10 units per page by default and at most 300. Most projects have more than 10 units, so send `page=all` to get every unit as a plain JSON array. Units come in no guaranteed order; sort them by `block_no` and `unit_no` yourself. The endpoint has no filters.
+
+---
+
+## When to use it
+
+- "What's still available in this project, and at what price?" Keep units with `status` `Available` and read `asking_price`.
+- "What did the two-bedroom flats sell for?" Keep units with `bedrooms` `2` and a `latest_transaction`, and read `transaction_price`.
+- "How does the asking price compare with the achieved price?" Compare `asking_price` with `transaction_price` on the same unit.
+- Build a price list or an availability grid by block and floor.
+
+Use something else when:
+
+- You need the project's summary figures: [List Cyprus projects](/api-reference/endpoint/cy-projects-list) or [Get a Cyprus project](/api-reference/endpoint/cy-projects-get).
+- You need the sale record itself (dates, Land Registry file, parcels): [Get a Cyprus property transaction](/api-reference/endpoint/cy-transactions-get) with the unit's `latest_transaction`.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Project ID, for example `1573` (Serenity Residences, Aradippou). From [List Cyprus projects](/api-reference/endpoint/cy-projects-list). |
+
+---
+
+## Query parameters
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `page` | integer or `all` | `1`, `2`, … or `all` | Page number (1-based). `all` switches pagination off and returns a plain array. |
+| `page_size` | integer | `1`–`300` | Units per page. Default `10`. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/projects/1573/units/?page=all" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (`page=2&page_size=2`):
+
+```json
+{
+  "count": 32,
+  "next": "http://pandora.ask-wire.com/core/projects/1573/units/?page=3&page_size=2",
+  "previous": "http://pandora.ask-wire.com/core/projects/1573/units/?page_size=2",
+  "results": [
+    {
+      "id": 17636,
+      "build_area": "50.00",
+      "bedrooms": 1,
+      "bathrooms": 1,
+      "floor_number": 1,
+      "number_of_parking_spaces": null,
+      "covered_veranda_area": "7.00",
+      "status": "Sold",
+      "auxiliary_area": null,
+      "weighted_area": null,
+      "sea_view": "no",
+      "asking_price": null,
+      "rent_price": null,
+      "garden": false,
+      "kind": "Apartment",
+      "transaction_price": null,
+      "agreement_date": null,
+      "pool": false,
+      "unit_no": "104",
+      "latest_transaction": null,
+      "sub_kind": null,
+      "latest_transaction_cleansed_date": null,
+      "block_no": "D"
+    },
+    {
+      "id": 17635,
+      "build_area": "80.00",
+      "bedrooms": 2,
+      "bathrooms": 2,
+      "floor_number": 1,
+      "number_of_parking_spaces": null,
+      "covered_veranda_area": "21.00",
+      "status": "Sold",
+      "auxiliary_area": null,
+      "weighted_area": null,
+      "sea_view": "no",
+      "asking_price": "200000.00",
+      "rent_price": null,
+      "garden": false,
+      "kind": "Apartment",
+      "transaction_price": 190000.0,
+      "agreement_date": "2026-04-06T00:00:00Z",
+      "pool": false,
+      "unit_no": "102",
+      "latest_transaction": "txn-ag5irH3nQ",
+      "sub_kind": null,
+      "latest_transaction_cleansed_date": "2026-04-06T00:00:00Z",
+      "block_no": "D"
+    }
+  ]
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of units in the project. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The units on this page. |
+
+With `page=all` the response is the `results` array alone.
+
+### Unit object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Unit ID. Matches `project_unit_id` on [Get a Cyprus property transaction](/api-reference/endpoint/cy-transactions-get). |
+| `unit_no` | string \| null | Unit number as the developer labels it, for example `102`. Unique only within a block. |
+| `block_no` | string \| null | Building or block of the unit, for example `D`. |
+| `kind` | string \| null | Unit type, for example `Apartment`. Free text. |
+| `sub_kind` | string \| null | Finer unit type. Free text. |
+| `status` | string \| null | Availability as the developer publishes it, for example `Available` or `Sold`. Free text. |
+| `floor_number` | integer \| null | Floor. |
+| `bedrooms`, `bathrooms` | integer \| null | Number of bedrooms and bathrooms. |
+| `number_of_parking_spaces` | integer \| null | Parking spaces included. |
+| `build_area` | string \| null | Internal covered area, in m², as a decimal string. |
+| `covered_veranda_area` | string \| null | Covered veranda area, in m², as a decimal string. |
+| `auxiliary_area` | string \| null | Auxiliary area such as storage, in m², as a decimal string. |
+| `weighted_area` | string \| null | Weighted area, in m², as a decimal string. |
+| `garden`, `pool` | boolean \| null | Private garden, private pool. |
+| `sea_view` | string \| null | `yes`, `no`, or `estimated` (Ask Wire's estimate). |
+| `asking_price` | string \| null | Developer's asking price, in euros, as a decimal string. |
+| `rent_price` | string \| null | Asking rent, in euros, as a decimal string. |
+| `latest_transaction` | string \| null | ID (`txn-…`) of the recorded sale matched to the unit. |
+| `transaction_price` | number \| null | Declared price of that sale, in euros. If the sale covered several units, this is the price of the whole sale. |
+| `agreement_date` | datetime \| null | Date that sale was agreed. |
+| `latest_transaction_cleansed_date` | datetime \| null | Ask Wire's cleaned sale date for that sale, the date the search filters use. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403` | The token is missing, invalid or revoked. | `{"detail": "Invalid API token"}` |
+| `403` | Your account lacks the projects permission. | `{"detail": "Don't have permission"}` |
+| `404` | No project has this ID, or it's outside your access list. | `{"detail": "Project not found"}` |
+| `404` | `page` is past the last page. | `{"detail": "Invalid page."}` |
+
+---
+
+## Related endpoints
+
+- [List Cyprus projects](/api-reference/endpoint/cy-projects-list): find a project ID and its summary figures.
+- [Get a Cyprus project](/api-reference/endpoint/cy-projects-get): the project's full profile.
+- [Get a Cyprus property transaction](/api-reference/endpoint/cy-transactions-get): the sale behind `latest_transaction`.
+- [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search): every sale linked to the project with `project_id`.

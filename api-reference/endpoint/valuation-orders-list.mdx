@@ -1,0 +1,391 @@
+---
+title: "List valuation orders"
+description: "Your organisation's requests to have batches of properties valued, with each order's status and the valuation progress of every property in it."
+openapi: "GET /api/valuation-orders/"
+---
+
+## Overview
+
+A *valuation order* is your organisation's request to have one or more properties valued by Ask Wire, placed for a *customer*: the person or company the valuation is for. Users create orders in the Ask Wire app and add properties to them. Each property in an order is one of your [assets](/api-reference/endpoint/assets-list), usually with `purpose` `valuation`. Adding it creates two records:
+
+- a *marketability report*, the valuation itself;
+- a *marketability report task*, the work item that Ask Wire's valuers move from `not_started` through review to `approved`.
+
+The order tracks all of them together. Each order holds:
+
+- **What and when**: `id`, `status`, `order_date` (when it was placed), `due_date` (when the valuations are due) and free-text `notes` (HTML).
+- **Who it is for**: `customer`, the ID of the customer record, and `client_id`, your organisation's Ask Wire client account.
+- **What is being valued**: `assets`, the full record of every property in the order. Each asset also carries the ID and progress of the valuation made for this order (`marketability_report_id`, `marketability_report_status`, `marketability_report_task_id`, `marketability_report_task_status`, `marketability_report_task_approved_at`) and its result per square metre (`adjusted_price_sqm`).
+
+### Status lifecycle
+
+| `status` | Meaning |
+| -------- | ------- |
+| `draft` | Default for a new order. |
+| `pending` | Set by a user in the Ask Wire app. Ask Wire never sets it automatically. |
+| `in_progress` | Work has started. Ask Wire sets it when the order is `draft` and one of its tasks moves to `in_progress`. |
+| `completed` | Ask Wire sets it when a task is approved and none of the order's tasks is still open: each is `approved` or `cancelled`, and at least one is `approved`. |
+| `cancelled` | The order was cancelled. Cancelling an order also cancels all of its tasks. |
+
+Users can also set the status by hand in the Ask Wire app, so treat it as the order's current state rather than a strict sequence. An order can show `completed` while one of its properties' tasks is still open. To know whether one property's valuation is finished, check that asset's `marketability_report_task_status` (`approved`) or `marketability_report_status` (`completed`).
+
+### Scoping and links
+
+The API token decides the organisation. You see every order of your organisation's client account, including orders other users created. Orders are sorted newest first, by `created_at`.
+
+- `assets[].id` is an asset ID for [Get one of your properties](/api-reference/endpoint/assets-get).
+- `assets[].marketability_report_id` is the valuation, for [Get a marketability report](/api-reference/endpoint/marketability-reports-get) and [Export a marketability report](/api-reference/endpoint/marketability-export).
+- `id` is the order ID for [Get a valuation order](/api-reference/endpoint/valuation-orders-get).
+- `customer` and `assets[].marketability_report_task_id` have no endpoint in this reference.
+
+This endpoint is read-only for API tokens. Creating an order (`POST`) with an `Api-Token` returns `403 {"detail": "API tokens can only read this resource."}`.
+
+---
+
+## When to use it
+
+- Track your valuation pipeline: which orders are open (`status` `draft`, `pending` or `in_progress`) and which are done (`status=completed`).
+- Find the orders due in a period with `due_date_after` and `due_date_before`.
+- List the orders placed for one customer with `customer`.
+- Check which properties in your orders have a signed-off valuation (`marketability_report_task_status` is `approved`), then download each report with [Export a marketability report](/api-reference/endpoint/marketability-export).
+
+Use another endpoint when:
+
+- You already have the order ID: [Get a valuation order](/api-reference/endpoint/valuation-orders-get) returns the same record.
+- You want all your properties, whatever order they belong to, or to filter them by country, purpose or type: [List your properties](/api-reference/endpoint/assets-list), or the lighter [List your properties in compact form](/api-reference/endpoint/assets-slim).
+- You want the content of a valuation (prices, comparables, analysis): [List marketability reports](/api-reference/endpoint/marketability-reports-list).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Query parameters
+
+All filters are optional and combine with AND.
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `page` | integer or string | `1`, `2`, … or `all` | Page number, 1-based. Default `1`. `all` returns every matching order as a plain JSON array, with no pagination wrapper. Every order embeds full asset records, so `all` is slow on a large account (about 20 seconds for 480 orders). |
+| `page_size` | integer | | Orders per page. Default `10`. |
+| `status` | string | `draft`, `pending`, `in_progress`, `completed`, `cancelled` | Only orders with this status. Exact match. Any other value returns `400`. |
+| `due_date_after` | date | `YYYY-MM-DD` | Orders due on or after the start of this day (UTC). Send a date only: a date with a time returns `400`. |
+| `due_date_before` | date | `YYYY-MM-DD` | Orders due on or before the end of this day (UTC). When either bound is set, orders with no `due_date` are left out. |
+| `order_date` | date or datetime | `YYYY-MM-DD` or ISO 8601 | Exact match on the order date. Order dates are stored at midnight UTC, so `2026-12-01` returns the orders placed that day. |
+| `customer` | integer | Customer ID | Only orders for this customer. An ID that doesn't exist returns `400`. An ID from another organisation returns no orders. |
+| `owner` | string | | Exact match on `owner`. |
+| `client_id` | string | `cln-…` | Exact match on `client_id`. Results are already limited to your client account. |
+| `notes` | string | | Exact match on the full HTML of `notes`. |
+| `created_at`, `modified_at` | datetime | ISO 8601 | Exact match on the timestamp, to the microsecond. Not a range. |
+
+There is no ordering parameter. Unknown parameters are ignored, so a misspelt filter returns every order.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/valuation-orders/?status=in_progress&page_size=20" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (two orders requested with `page_size=2`, client data anonymised):
+
+```json
+{
+  "count": 483,
+  "next": "http://pandora.ask-wire.com/api/valuation-orders/?page=2&page_size=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 2730,
+      "notes": "<p>No notes</p>",
+      "created_at": "2026-12-01T08:42:05.040421Z",
+      "modified_at": "2026-12-01T08:47:04.013149Z",
+      "status": "in_progress",
+      "order_date": "2026-12-01T00:00:00Z",
+      "due_date": "2026-12-01T00:00:00Z",
+      "owner": null,
+      "client_id": "cln-XXXXXXXXX",
+      "customer": 440,
+      "assets": [
+        {
+          "id": 2036472,
+          "ref_asset_id": "CLIENT-REF-0412",
+          "municipality": {
+            "id": 2432,
+            "name_en": "Aradippou, Aradippou"
+          },
+          "municipal_unit": {
+            "id": 2613,
+            "name_en": "Agios Fanourios"
+          },
+          "marketability_report_id": 10544,
+          "marketability_report_status": "draft",
+          "marketability_report_task_id": 10482,
+          "marketability_report_task_status": "in_progress",
+          "adjusted_price_sqm": 1939.89976,
+          "marketability_report_task_approved_at": null,
+          "files": [],
+          "images": null,
+          "sub_assets": [],
+          "registration_codes": [],
+          "deleted": false,
+          "notes": null,
+          "created_at": "2026-12-01T08:46:56.281671Z",
+          "modified_at": "2026-12-01T08:46:56.281724Z",
+          "listing_type": "sale",
+          "title": null,
+          "url": null,
+          "source": null,
+          "eauction_code": null,
+          "reference_id": "CLIENT-REF-0412",
+          "price": null,
+          "sales_price": null,
+          "auction_status": null,
+          "auction_kind": null,
+          "auction_notice_date": null,
+          "auction_conduct_date": null,
+          "address": "Aradippou, Larnaca, Cyprus",
+          "country": "cyprus",
+          "client_id": "cln-XXXXXXXXX",
+          "created_by": null,
+          "district": null,
+          "zone_name": null,
+          "latitude": 34.944,
+          "longitude": 33.584,
+          "property_type": "House",
+          "property_usage": "TWO STOREYED RESIDENCE",
+          "portfolio": null,
+          "build_area": 289.0,
+          "basement_area": null,
+          "land_area": 1428.0,
+          "covered_veranda_area": 50.0,
+          "uncovered_veranda_area": 20.0,
+          "construction_year": 2007,
+          "renovated": true,
+          "renovation_year": 2019,
+          "price_per_sqm": null,
+          "building_floor_count": 2,
+          "floor_number": 0,
+          "parking_space": null,
+          "has_parking_space": null,
+          "storage_space": null,
+          "garden": null,
+          "heating_type": null,
+          "cooling_type": null,
+          "number_of_bedrooms": 6,
+          "number_of_bathrooms": null,
+          "swimming_pool": false,
+          "condition": "good",
+          "energy_class": null,
+          "view": null,
+          "right_of_ownership": null,
+          "description": null,
+          "seller": null,
+          "listing_status": null,
+          "marketability_report_reference": null,
+          "owner": null,
+          "auction": false,
+          "road_access": false,
+          "client_name": "Customer name",
+          "share_on_sale": null,
+          "overview": null,
+          "coverage_ratio": null,
+          "building_coefficient": null,
+          "map_url": null,
+          "registration_number": "12345",
+          "registration_block": "0",
+          "parcel_id": "pcl-XXXXXXXXX",
+          "purpose": "valuation",
+          "_tmp_neighborhood": null,
+          "region": 2137,
+          "regional_unit": null,
+          "neighborhood": null
+        }
+      ]
+    },
+    {
+      "id": 2685,
+      "notes": "<p>No notes</p>",
+      "created_at": "2026-11-25T10:10:19.471421Z",
+      "modified_at": "2026-11-25T10:10:19.471467Z",
+      "status": "draft",
+      "order_date": "2026-11-25T00:00:00Z",
+      "due_date": "2026-11-25T00:00:00Z",
+      "owner": null,
+      "client_id": "cln-XXXXXXXXX",
+      "customer": 440,
+      "assets": []
+    }
+  ]
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of matching orders across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The orders on this page. |
+
+### Valuation order object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Valuation order ID. |
+| `status` | string | `draft`, `pending`, `in_progress`, `completed` or `cancelled`. See [Status lifecycle](#status-lifecycle). |
+| `order_date` | datetime \| null | When the order was placed. Stored at midnight UTC. |
+| `due_date` | datetime \| null | When the valuations are due. Stored at midnight UTC. |
+| `notes` | string \| null | Free-text notes as HTML, for example `<p>No notes</p>`. |
+| `customer` | integer \| null | ID of the customer record the order was placed for: the person or company the valuation is for. No endpoint in this reference returns customers. |
+| `client_id` | string \| null | Your organisation's Ask Wire client account (`cln-…`). |
+| `owner` | string \| null | Legacy owner label. Ask Wire no longer sets it: older orders carry `ask-wire`, newer ones `null`. |
+| `assets` | array | The properties in the order, each with its valuation. See [Asset object](#asset-object). Empty until properties are added. |
+| `created_at`, `modified_at` | datetime | Record timestamps. `modified_at` also changes when the status changes. |
+
+### Asset object
+
+Each item in `assets` is one of your assets, in the same shape that [List your properties](/api-reference/endpoint/assets-list) returns. Only assets that have a valuation in this order appear, and deleted assets are left out. The valuation fields describe the valuation made **for this order**, not the asset's newest valuation overall. If that valuation was deleted, they fall back to the asset's newest valuation, or `null` when it has none.
+
+#### Valuation
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `marketability_report_id` | integer \| null | The valuation (*marketability report*) made for this order. Read it with [Get a marketability report](/api-reference/endpoint/marketability-reports-get) or download it with [Export a marketability report](/api-reference/endpoint/marketability-export). |
+| `marketability_report_status` | string \| null | State of the report: `created`, `draft`, `completed` (finished) or `discarded`. |
+| `marketability_report_task_id` | integer \| null | The task that tracks the valuation work. No endpoint in this reference returns tasks. |
+| `marketability_report_task_status` | string \| null | Progress of the work: `not_started`, `in_progress`, `draft`, `ready_for_review`, `in_review`, `on_hold`, `approved` (signed off) or `cancelled`. |
+| `marketability_report_task_approved_at` | datetime \| null | When the task was approved. |
+| `adjusted_price_sqm` | number \| null | The valuation's adjusted price per m², in euros, taken from its similarity report. `null` until it is computed. |
+| `marketability_report_reference` | string \| null | Stored report reference. Usually `null`. |
+
+#### Identity and classification
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Asset ID, for [Get one of your properties](/api-reference/endpoint/assets-get). |
+| `reference_id` | string \| null | Your own reference for the property. |
+| `ref_asset_id` | string \| null | Repeats `reference_id`. |
+| `purpose` | string | `valuation` for a property added to be valued, `property_management` for a portfolio property. |
+| `property_type` | string | `Apartment`, `House`, `Field`, `Plot`, `Warehouse`, `Shop`, `Office`, `Storage`, `Retail`, `Right to Build`, `Parking space` or `Other`. |
+| `property_usage` | string \| null | Free-text use, for example `TWO STOREYED RESIDENCE`. |
+| `client_id` | string | Your client account (`cln-…`). |
+| `client_name` | string \| null | Name of the client the property belongs to, as entered. |
+| `portfolio` | string \| null | Portfolio name within your organisation. |
+| `owner` | string \| null | Owner label. |
+| `created_by` | string \| null | ID of the user who created the asset. |
+
+#### Location
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `address` | string \| null | Address as entered. |
+| `country` | string | `greece` or `cyprus`. |
+| `latitude`, `longitude` | number \| null | WGS84 decimal degrees. |
+| `region`, `regional_unit`, `neighborhood` | integer \| null | IDs in the place hierarchy. See [List regions](/api-reference/endpoint/regions). |
+| `municipality`, `municipal_unit` | object \| null | `{id, name_en}` of the municipality and municipal unit. For a Cypriot asset they name the municipality or village and the quarter. |
+| `district`, `zone_name` | string \| null | Free-text district and planning zone. |
+| `registration_block`, `registration_number` | string \| null | Cyprus Land Registry registration block and number. |
+| `parcel_id` | string \| null | Cyprus parcel ID (`pcl-…`). |
+| `registration_codes` | array | Land registry codes attached to the asset, as `{id, code, country}` objects. |
+
+#### Size, layout and condition
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `build_area`, `land_area`, `basement_area`, `covered_veranda_area`, `uncovered_veranda_area` | number \| null | Areas in m². |
+| `number_of_bedrooms`, `number_of_bathrooms` | integer \| null | Room counts. |
+| `floor_number`, `building_floor_count` | integer \| null | Floor of the property and number of floors in the building. |
+| `construction_year`, `renovation_year` | integer \| null | Year built and year of the last renovation. |
+| `renovated` | boolean \| null | Whether it has been renovated. |
+| `condition`, `view` | string \| null | Usually `poor`, `fair` or `good`. |
+| `heating_type`, `cooling_type`, `energy_class` | string \| null | Building systems and energy class. |
+| `parking_space`, `storage_space` | integer \| null | Parking and storage values, as entered. |
+| `has_parking_space`, `garden`, `swimming_pool` | boolean \| null | Amenities. |
+| `road_access` | boolean | Whether the plot has road access. |
+| `coverage_ratio`, `building_coefficient` | number \| null | Plot coverage ratio and building coefficient. |
+| `right_of_ownership`, `share_on_sale` | string \| null | Type of ownership and the share being sold. |
+| `description`, `overview` | string \| null | Free text. |
+| `sub_assets` | array | Parking spaces or storage rooms that go with the property. See [Sub-asset object](#sub-asset-object). |
+
+#### Listing and source
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `listing_type` | string \| null | If you market the property: `sale`, `rent` or `sold`. |
+| `listing_status` | string \| null | `active` or `inactive`. |
+| `price`, `sales_price`, `price_per_sqm` | string \| null | Amounts in euros, returned as decimal strings. |
+| `title`, `url`, `source`, `seller` | string \| null | Source details, for an asset imported from a listing. |
+| `images` | array \| null | Image URLs. |
+| `auction`, `auction_status`, `auction_kind`, `auction_notice_date`, `auction_conduct_date`, `eauction_code` | various | Auction details, for an auctioned asset. `auction` is a boolean, the dates are `YYYY-MM-DD`. |
+| `map_url` | string \| null | Map link. |
+
+#### Record
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `files` | array | Files uploaded to the asset. See [File object](#file-object). |
+| `notes` | string \| null | Notes as HTML. |
+| `deleted` | boolean | Always `false` here. |
+| `_tmp_neighborhood` | string \| null | Internal field. Ignore it. |
+| `created_at`, `modified_at` | datetime | Record timestamps. |
+
+### File object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | File ID. |
+| `asset` | integer | Asset the file belongs to. |
+| `file` | string | URL of the file. |
+| `file_type` | string \| null | MIME type, for example `image/png`. |
+| `uploaded_at`, `created_at`, `modified_at` | datetime | Upload and record timestamps. |
+
+### Sub-asset object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Sub-asset ID. |
+| `asset` | integer | Main asset ID. |
+| `property_type` | string | `parking` or `storage`. |
+| `description` | string \| null | Description. |
+| `price` | string \| null | Price in euros, as a decimal string. |
+| `registration_codes` | array of strings | Land registry codes. |
+| `notes` | string \| null | Notes as HTML. |
+| `created_at`, `modified_at` | datetime | Record timestamps. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400` | A filter value is invalid, for example an unknown `status`. | `{"status": ["Select a valid choice. bogus is not one of the available choices."]}` |
+| `400` | `due_date_after` or `due_date_before` is not a plain date. | `{"due_date": ["Enter a valid date."]}` |
+| `400` | `customer` is not an existing customer ID. | `{"customer": ["Select a valid choice. That choice is not one of the available choices."]}` |
+| `400` | `created_at` or `modified_at` is not a valid timestamp. | `{"created_at": ["Enter a valid date/time."]}` |
+| `403` | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `403` | You sent a `POST` with an API token. | `{"detail": "API tokens can only read this resource."}` |
+| `404` | `page` is past the last page. | `{"detail": "Invalid page."}` |
+
+---
+
+## Related endpoints
+
+- [Get a valuation order](/api-reference/endpoint/valuation-orders-get): one order by ID.
+- [List your properties](/api-reference/endpoint/assets-list) and [Get one of your properties](/api-reference/endpoint/assets-get): the assets in your orders.
+- [Get a marketability report](/api-reference/endpoint/marketability-reports-get): the valuation behind `marketability_report_id`.
+- [Export a marketability report](/api-reference/endpoint/marketability-export): download a finished valuation as PDF or Word.
+- [List marketability reports](/api-reference/endpoint/marketability-reports-list): all your valuations, whatever order they belong to.

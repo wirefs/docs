@@ -1,0 +1,294 @@
+---
+title: "Search Cyprus property transactions"
+description: "Recorded property sales in Cyprus, filtered by place, price, date, property type, size and zoning."
+openapi: "GET /core/transactions/search/"
+---
+
+## Overview
+
+A Cyprus *transaction* is a property sale recorded with the Department of Lands and Surveys (the Land Registry). It is one of two kinds:
+
+- `cos`: a **contract of sale** deposited with the Land Registry, before the title passes to the buyer.
+- `sale`: a completed **transfer of title** to the buyer.
+
+These are achieved prices, not asking prices. Each result holds the deal and the properties it covered:
+
+- **The deal**: `id`, `kind`, `category` (`Open Market` for ordinary sales; `Bank Restructuring`, `Swap` and `Antiparoxi`, a land-for-flats exchange with a developer, for the rest), the declared `sale_price` of the whole deal, `price_per_square_meter`, `cleansed_date` and `is_active`.
+- **The properties**: `assets`, one entry per property sold (a deal can cover, say, a flat and its storage room). Each asset is a snapshot of the property at the time of sale: `kind` (`apartment`, `house`, `plot`, `field`, `office`, `retail`, `warehouse`, `other`), `build_area`, `land_area`, its Land Registry `registrations` as `block/number`, and the district, village and quarter names.
+
+`cleansed_date` is Ask Wire's cleaned date of the sale. Every date filter uses it. `is_active` marks the records Ask Wire uses in its own statistics, such as [Cyprus sales activity](/api-reference/endpoint/cy-sales-activity). Send `is_active=true` to match them.
+
+Behind the search, Ask Wire joins every property to its cadastral parcel and planning zone. You can't see those in the results, but you can filter on them (`parcel_id`, `zone_classification`, `min_building_ratio`). For the parcel, zone and Land Registry details of one sale, use [Get a Cyprus property transaction](/api-reference/endpoint/cy-transactions-get).
+
+The search reads a copy of the data that Ask Wire rebuilds once a day. A sale added today appears here tomorrow, while [Get a Cyprus property transaction](/api-reference/endpoint/cy-transactions-get) reads live data.
+
+### Which transactions you see
+
+Cypriot market data is licensed by district, and your token carries its user's licence:
+
+- **Districts.** Your organisation's Cyprus contract covers either every district or a list of districts. Ask Wire can also limit an individual user to some of the contract's districts, and then that user sees only those. Results include only properties in your districts. Properties with no known district are visible only with access to every district.
+- **Out-of-licence requests.** A `district_code` outside your districts returns `403`, rather than an empty list. So does a request from a user left with no districts, or from an organisation without an active Cyprus contract. Organisations that haven't been moved to a contract yet see every district.
+- **Permissions.** Your account needs the Cyprus comparables-search permission and the extended-transactions permission; without them you get `403`.
+- **Latest transactions.** Unless your account may read the latest transactions, Ask Wire holds back the most recent ones: those with a `cleansed_date` in roughly the last six months (180 days by default). You must then send `min_cleansed_date`, dated on or before that cut-off, and any `max_cleansed_date` must also be on or before it. Otherwise you get `403`. Send both dates to stay within your window.
+- **Brochure data.** Without the brochure-transactions permission, `price_per_square_meter` and `assets[].build_area` are left out of every result.
+
+### How filters match
+
+- A transaction matches when **at least one of its properties** matches the property, place and zoning filters. All those filters must hold on the **same** property.
+- `assets` then lists **only the matching properties**, while `sale_price` stays the price of the whole deal. Filtering with `asset_kind=apartment` on a sale of a flat plus a parking space shows only the flat, at the price of both. Open the transaction to see every property.
+- Range filters (`min_…`, `max_…`) are inclusive and skip records where the field is empty. For example, `min_build_area` drops properties without a build area.
+- Comma-separated lists match any of their values. Text matches are exact and case-sensitive.
+- Unknown parameters are ignored, so a misspelt filter returns everything you can see.
+
+### Pagination and order
+
+The response is paginated: `{ count, next, previous, results }`, 10 transactions per page by default and at most 300. `count` is the number of transactions, not properties. Send `page=all` to get every match as a plain JSON array; only do that with tight filters. There is no default order, so always send `ordering`, for example `ordering=-cleansed_date`, to get stable pages.
+
+---
+
+## When to use it
+
+- "What did apartments sell for in Aglantzia this year?" Filter by `district_code`, `village_codes`, `asset_kind` and `min_cleansed_date`.
+- "Find comparable sales for a 120 m² house in Strovolos." Add `min_build_area`, `max_build_area` and `transaction_category=Open Market`.
+- "Has this plot been sold before?" Get its `pcl-…` ID from [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel) or [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration), then filter with `parcel_id`.
+- "Which sales are linked to this new-build project?" Filter with `project_id`.
+- "What do residential plots with a high building ratio sell for?" Use `asset_kind=plot`, `zone_classification=residential` and `min_building_ratio`.
+
+Use something else when:
+
+- You want totals, medians and price bands for an area rather than individual sales: [Cyprus sales activity](/api-reference/endpoint/cy-sales-activity).
+- You want one sale in full (dates, Land Registry file, parcels, zones): [Get a Cyprus property transaction](/api-reference/endpoint/cy-transactions-get).
+- You want asking prices: [Search Cyprus property listings](/api-reference/endpoint/cy-listings-search).
+- You want new-build developments and their units: [List Cyprus projects](/api-reference/endpoint/cy-projects-list).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+All optional, except the date rule above when your account can't read the latest transactions.
+
+### Paging and order
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `page` | integer or `all` | `1`, `2`, … or `all` | Page number (1-based). `all` switches pagination off and returns a plain array. |
+| `page_size` | integer | `1`–`300` | Transactions per page. Default `10`. |
+| `ordering` | string | `-cleansed_date`, `sale_price` | Sort fields, comma-separated. Prefix `-` for descending. Use `cleansed_date`, `sale_price`, `price_per_square_meter`, `id`, `kind`, `category` or `is_active`. Unknown fields are ignored. No default. |
+
+### The deal
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `min_cleansed_date`, `max_cleansed_date` | date | `YYYY-MM-DD` | Sale date range, inclusive. See the latest-transactions rule above. |
+| `min_price`, `max_price` | number | euros | Declared price of the whole deal, inclusive. |
+| `transaction_kind` | string | `cos`, `sale` | Contracts of sale or title transfers. Other values return `400`. |
+| `transaction_category` | string list | `Open Market`, `Bank Restructuring`, `Swap`, `Antiparoxi`, `Other` | Deal types, exact and case-sensitive. `Other` (any case) adds `Swap` and `Antiparoxi`. |
+| `is_active` | boolean | `true`, `false` | `true` keeps the records Ask Wire's statistics use. |
+| `project_id` | integer | `1573` | Sales Ask Wire linked to this project, from [List Cyprus projects](/api-reference/endpoint/cy-projects-list). This can include the purchase of the project's land. |
+| `project_unit_id` | integer | `17635` | Sales linked to this project unit, from [List units of a Cyprus project](/api-reference/endpoint/cy-project-units). |
+| `id` | string | `txn-…` | One transaction. |
+| `kind`, `category` | string | | Exact single value, without validation. Prefer `transaction_kind` and `transaction_category`. |
+| `sale_price`, `price_per_square_meter` | number | euros | Exact value. |
+| `cleansed_date` | datetime | `2026-10-27T00:00:00Z` | Exact sale timestamp. Prefer the date range. |
+
+### Place
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `district_code` | string | `1`–`6` | One district, from [List Cyprus districts](/api-reference/endpoint/cy-districts). A district outside your licence returns `403`. |
+| `village_codes` | string list | `13,21` | Villages or municipalities, from [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages). Village codes repeat across districts, so always send `district_code` too. |
+| `quarter_codes` | string list | `1,4` | Quarters, from [List Cyprus quarters](/api-reference/endpoint/cy-quarters). Send `district_code` and `village_codes` too. |
+| `village_code`, `quarter_code` | string | | Single code, exact. |
+| `district_name_en`, `village_name_en`, `quarter_name_en` | string | `Lefkosia, Aglantzia` | Exact, case-sensitive English name. Codes are more reliable. |
+| `district_name_gr`, `village_name_gr`, `quarter_name_gr` | string | | Exact Greek name. |
+| `parcel_id` | string | `pcl-…` | Only sales of properties on this parcel. Get the ID from [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel) or [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration). |
+| `feature_external_id`, `feature_type` | string | | The parcel's map-feature ID and type, exact. `feature_external_id` equals the parcel ID when the parcel has a boundary. Prefer `parcel_id`. |
+
+### The property
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `asset_kind` | string list | `house`, `apartment`, `field`, `plot`, `office`, `retail`, `warehouse`, `other` | Property types, exact and lower case. |
+| `min_build_area`, `max_build_area` | number | m² | Build area range. |
+| `min_land_area`, `max_land_area` | number | m² | Land area range. |
+| `min_bedrooms`, `max_bedrooms` | integer | | Bedroom range. |
+| `min_construction_year`, `max_construction_year` | integer | `1990` | Construction year range. |
+| `floor` | integer list | `0,1,2` | On one of these floors. |
+| `min_floor_number`, `max_floor_number` | integer | | Floor range. |
+| `has_road_access` | boolean | `true`, `false` | Road access. |
+| `asset_id` | string | `asset-snap-…` | One property snapshot. |
+| `build_area`, `land_area`, `bedrooms`, `construction_year` | number | | Exact value. |
+
+### Zoning
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `zone_classification` | string list | `residential`, `touristic`, `commercial`, `husbandry`, `industrial`, `agricultural`, `public_uses`, `mixed_uses`, `protection_zone`, `offices`, `other` | Keeps properties whose parcel touches a planning zone of any of these uses. `zone_classifications` is an alias. |
+| `zone_name` | string list | `Κα6` | Planning-zone codes, in Greek. Keeps properties whose parcel touches any of these zones. `zone_names` is an alias. |
+| `min_building_ratio` | number | `1.2` | Keeps properties whose parcel has a zone with a building ratio (buildable floor area divided by plot area) of at least this value. |
+| `max_building_ratio` | number | `0.6` | Keeps properties whose parcel has a zone with a building ratio of at most this value. |
+| `building_ratios` | number list | `0.9,1.2` | Keeps properties whose parcel has a zone with exactly one of these ratios. |
+
+<Warning>
+  `registrations` is accepted but returns `500` for any value. To find sales by title-deed reference, resolve the registration block and number to a parcel with [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration), then filter with `parcel_id`.
+</Warning>
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/transactions/search/?district_code=1&village_codes=13&min_cleansed_date=2026-01-01&max_cleansed_date=2026-05-31&transaction_category=Open%20Market&asset_kind=apartment&ordering=-cleansed_date&page_size=50" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (`district_code=1&village_codes=13&min_cleansed_date=2026-01-01&ordering=-cleansed_date&page_size=2`):
+
+```json
+{
+  "count": 362,
+  "next": "http://pandora.ask-wire.com/core/transactions/search/?district_code=1&min_cleansed_date=2026-01-01&ordering=-cleansed_date&page=2&page_size=2&village_codes=13",
+  "previous": null,
+  "results": [
+    {
+      "id": "txn-JiszUrmGp",
+      "kind": "cos",
+      "category": "Open Market",
+      "sale_price": "240000.0000",
+      "price_per_square_meter": "1796.0000",
+      "cleansed_date": "2026-10-27T00:00:00Z",
+      "is_active": true,
+      "assets": [
+        {
+          "id": "asset-snap-SHfFzsiAS",
+          "kind": "house",
+          "land_area": "401.0000",
+          "registrations": ["2/4164"],
+          "district_name_en": "Lefkosia",
+          "village_name_en": "Lefkosia, Aglantzia",
+          "quarter_name_en": null,
+          "project_unit_id": null,
+          "project_id": null,
+          "build_area": "131.0000"
+        }
+      ],
+      "project_unit_id": null,
+      "project_id": null
+    },
+    {
+      "id": "txn-Hg7EQ3wd3",
+      "kind": "cos",
+      "category": "Open Market",
+      "sale_price": "138000.0000",
+      "price_per_square_meter": null,
+      "cleansed_date": "2026-10-26T00:00:00Z",
+      "is_active": true,
+      "assets": [
+        {
+          "id": "asset-snap-T6ZnjJ4aJ",
+          "kind": "apartment",
+          "land_area": "5389.0000",
+          "registrations": ["3/290"],
+          "district_name_en": "Lefkosia",
+          "village_name_en": "Lefkosia, Aglantzia",
+          "quarter_name_en": null,
+          "project_unit_id": null,
+          "project_id": null,
+          "build_area": null
+        },
+        {
+          "id": "asset-snap-TAjeahPfM",
+          "kind": "apartment",
+          "land_area": "7461.0000",
+          "registrations": ["3/291"],
+          "district_name_en": "Lefkosia",
+          "village_name_en": "Lefkosia, Aglantzia",
+          "quarter_name_en": null,
+          "project_unit_id": null,
+          "project_id": null,
+          "build_area": null
+        }
+      ],
+      "project_unit_id": null,
+      "project_id": null
+    }
+  ]
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of matching transactions across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The transactions on this page. |
+
+With `page=all` the response is the `results` array alone.
+
+### Transaction object
+
+Prices and areas are decimal **strings** in this endpoint (for example `"240000.0000"`). Parse them as numbers.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | string | Transaction ID (`txn-…`). Open it with [Get a Cyprus property transaction](/api-reference/endpoint/cy-transactions-get). |
+| `kind` | string | `cos` (contract of sale deposited with the Land Registry) or `sale` (completed transfer of title). |
+| `category` | string | `Open Market`, `Bank Restructuring`, `Swap` or `Antiparoxi`. Only `Open Market` reflects ordinary market prices; the others can carry nominal prices, even `0`. |
+| `sale_price` | string | Declared price of the whole deal, in euros. |
+| `price_per_square_meter` | string \| null | Price per m², in euros. `null` when Ask Wire couldn't compute it, for example when the area is unknown. Left out without the brochure-transactions permission. |
+| `cleansed_date` | datetime \| null | Ask Wire's cleaned sale date, at midnight UTC. |
+| `is_active` | boolean | Whether Ask Wire uses the record in its statistics. |
+| `assets` | array | The properties sold, limited to those matching your property, place and zoning filters. See [Asset object](#asset-object). |
+| `project_id`, `project_unit_id` | integer \| null | Currently always `null` in this endpoint, even for sales linked to a project. Filter with `project_id`, or read the link from [Get a Cyprus property transaction](/api-reference/endpoint/cy-transactions-get). |
+
+### Asset object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | string | Asset snapshot ID (`asset-snap-…`): the property as it was when sold. |
+| `kind` | string | `house`, `apartment`, `field`, `plot`, `office`, `retail`, `warehouse` or `other`. |
+| `build_area` | string \| null | Build area, in m². Left out without the brochure-transactions permission. |
+| `land_area` | string \| null | Land area recorded for the property, in m². For apartments it isn't private land and can run to thousands of m², as in the example. |
+| `registrations` | string array | Land Registry registrations as `block/number`, for example `2/4164`. Use the parts with [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration). |
+| `district_name_en`, `village_name_en`, `quarter_name_en` | string \| null | English names of the property's district, village or municipality, and quarter. |
+| `project_id`, `project_unit_id` | integer \| null | Currently always `null`. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400` | A filter value is invalid. | `{"min_price": ["Enter a number."], "transaction_kind": ["Select a valid choice. foo is not one of the available choices."]}` |
+| `403` | The token is missing, invalid or revoked. | `{"detail": "Invalid API token"}` |
+| `403` | Your account lacks the Cyprus comparables-search permission. | `{"detail": "Don't have permission"}` |
+| `403` | Your account lacks the extended-transactions permission, or breaks the latest-transactions rule. | `{"detail": "You do not have permission to perform this action."}` |
+| `403` | `district_code` is outside your licence, you have no licensed districts, or your organisation has no active Cyprus contract. | `{"error": "Access context could not be resolved for this request."}` |
+| `404` | `page` is past the last page. | `{"detail": "Invalid page."}` |
+| `500` | You used the `registrations` filter. | HTML error page |
+
+---
+
+## Related endpoints
+
+- [Get a Cyprus property transaction](/api-reference/endpoint/cy-transactions-get): one sale in full, with parcels, zones and Land Registry records.
+- [Cyprus sales activity](/api-reference/endpoint/cy-sales-activity): totals, medians and price bands built from the same Land Registry sales.
+- [Search Cyprus property listings](/api-reference/endpoint/cy-listings-search): asking prices for comparison.
+- [List Cyprus districts](/api-reference/endpoint/cy-districts), [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages) and [List Cyprus quarters](/api-reference/endpoint/cy-quarters): codes for the place filters.
+- [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel) and [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration): parcel IDs for `parcel_id`.
+- [List Cyprus projects](/api-reference/endpoint/cy-projects-list): project IDs for `project_id`.

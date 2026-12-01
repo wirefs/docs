@@ -1,0 +1,373 @@
+---
+title: "List Greek building permits"
+description: "Building permits and related planning acts published on Diavgeia, with plot location, owners, engineer and building figures."
+openapi: "GET /api/building-permits-gr/"
+---
+
+## Overview
+
+Returns Greek building permits and related planning decisions. Each record is one decision published on Diavgeia (diavgeia.gov.gr), the Greek government's transparency portal, where every public-body decision gets a unique posting number, the ΑΔΑ (`ada`). Most records are acts issued by municipal building offices through the e-Άδειες electronic permit system under law 4759/2020: building permits, pre-approvals, revisions and updates, demolition permits, small-scale works approvals and post-issue inspections. A few are other planning acts, such as special building terms for a listed building; those have `type_of_activity` `Άλλο` (`Other`).
+
+Ask Wire loads the decisions from Diavgeia and adds details read from the permit itself and from e-Άδειες: the plot's address, coordinates, outline and KAEK (cadastral code), the owners, the engineer who filed the application, the building figures, and a classification of the property. It then places the plot in the [Greek administrative hierarchy](/api-reference/endpoint/gr-transactions-list#greek-administrative-hierarchy) from its coordinates. On 1 December 2026 the endpoint held 517,390 records, and the newest was published on Diavgeia on 4 November 2026.
+
+Each permit holds:
+
+- **What the act is**: `type_of_activity` and its English `type_of_activity_en` (for example *Building Permit (Law 4759/2020)*), a broader `category_of_activity` / `category_of_activity_en`, a free-text `details_of_activity`, and from e-Άδειες the `permit_type_en`, `stage_en` and `project_size`.
+- **What is being built**: `property_type_en` (for example *Apartment Building* or *House*), with a confidence score, and four sets of building figures: existing, permissible, realised by this permit, and total.
+- **Where**: `address`, `postal_code`, `latitude` / `longitude`, the plot outline (`polygon`) and its `area` in m², the `kaek`, the urban block (`building_block`), and the region, regional unit, municipality, municipal unit and neighbourhood.
+- **Who**: whether the owner is an individual or a legal entity (`developer`), the owner names (`individual`, `legal_entity_name`, `stakeholders`) and the engineer managing the application (`application_administrator`, with their Technical Chamber of Greece number).
+- **Publication**: `ada`, `protocol_number`, `issue_date`, `publish_timestamp`, links to the decision (`url`) and its PDF (`document_url`), and Diavgeia's own metadata IDs.
+- **Ask Wire flags**: `is_active`, `is_active_reference`, `is_duplicated`, `is_kaek_valid` and `is_polygon_verified`. The endpoint doesn't filter on them, so duplicates and inactive records are included.
+
+Owner and engineer names are personal data published on Diavgeia. Handle them accordingly.
+
+Records without coordinates have no administrative divisions, so they don't match `municipality_id` or `regional_unit_id`. Their raw place fields (`municipality_code_raw`, `municipality_raw`) can still say where they are.
+
+### Who can see what
+
+Permits are public records and aren't scoped to your organisation. Your token's account needs the `can_view_building_permits` permission, or every request returns `403`. Some plans limit building permits to chosen areas. On those plans you only see permits whose municipality and regional unit are both among the areas your plan allows. If your plan has an area limit but its allowed municipalities or regional units haven't been set yet, the list is empty. Plans without an area limit see every permit.
+
+---
+
+## When to use it
+
+- See what is being built or renovated in a municipality or regional unit: new apartment buildings, houses, demolitions, change-of-use approvals.
+- Check the permit history of one plot by its KAEK.
+- Size the new-build pipeline in an area from the building figures (floors, built area, parking spaces).
+- Find the engineer or the type of owner behind recent permits in an area.
+
+Use another endpoint for nearby needs:
+
+- [Search a parcel by KAEK](/api-reference/endpoint/kaek-search) or [Geocode an address](/api-reference/endpoint/geocode-address) to get the KAEK or coordinates of a property before filtering by `kaek`.
+- [Locate a coordinate](/api-reference/endpoint/locate), [List municipalities](/api-reference/endpoint/municipalities) or [List regional units](/api-reference/endpoint/regional-units) to get IDs for `municipality_id` and `regional_unit_id`.
+- [List Greek property transactions](/api-reference/endpoint/gr-transactions-list) for what properties sold for in the same areas.
+- [List properties](/api-reference/endpoint/get) for what is on the market.
+- [List Cyprus projects](/api-reference/endpoint/cy-projects-list) for new developments in Cyprus.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+All parameters are optional and combine with AND. There are no date, type or text filters. Unknown parameters are ignored, so a misspelt filter returns every permit.
+
+| Parameter | Type | Values / format | Description |
+| --------- | ---- | --------------- | ----------- |
+| `page` | integer \| `all` | `1`, `2`, … or `all` | Page number, 1-based. `page=all` turns pagination off and returns every matching permit as a plain JSON array. Use `all` only with a `kaek` filter: other result sets are large. |
+| `page_size` | integer | Default `10` | Results per page. Records are large (about 4 KB each), so keep pages small. |
+| `municipality_id` | string | Comma-separated municipality (level 5) IDs, for example `112` or `112,113` | Only permits in any of these municipalities. Exact match on each ID. Non-numeric values cause a `500` error, so send integers only. |
+| `regional_unit_id` | string | Comma-separated regional unit (level 4) IDs, for example `87` | Only permits in any of these regional units. Exact match on each ID. Non-numeric values cause a `500` error. |
+| `kaek` | string | 12-digit KAEK, for example `050098377017` | Only permits for this plot. Exact match on the normalised `kaek`, not on `raw_kaek`. |
+
+Results come newest first by `publish_timestamp` (the time of publication on Diavgeia). There is no ordering parameter.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/building-permits-gr/?municipality_id=112&page_size=20" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (lists shortened to one item, geometries elided, the owner's and engineer's names and the engineer's registration number replaced with placeholders):
+
+```json
+{
+  "count": 21673,
+  "next": "http://pandora.ask-wire.com/api/building-permits-gr/?municipality_id=112&page=2&page_size=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 795180,
+      "region": {
+        "id": 13,
+        "name_en": "Attica",
+        "name_gr": "Αττικής"
+      },
+      "regional_unit": {
+        "id": 87,
+        "name_en": "Central Athens",
+        "name_gr": "Κεντρικού Τομέα Αθηνών"
+      },
+      "municipality": {
+        "id": 112,
+        "name_en": "Athens",
+        "name_gr": "Αθηναίων"
+      },
+      "municipal_unit": {
+        "id": 1016,
+        "name_en": "Athens",
+        "name_gr": "Αθηναίων"
+      },
+      "neighborhood": {
+        "id": 1527,
+        "name_en": "Exarcheia",
+        "name_gr": "Εξάρχεια"
+      },
+      "created_at": "2026-11-10T09:59:17.395163Z",
+      "modified_at": "2026-11-10T09:59:17.395185Z",
+      "protocol_number": "2175027",
+      "ada": "ΨΨΦΘ46Ψ842-ΖΞΞ",
+      "developer": "Individual",
+      "property_type": "ΒΙΟΜΗΧΑΝΙΚΟ/ΑΓΡΟΤΙΚΟ",
+      "property_type_en": "Industrial / Agricultural",
+      "property_type_score": 0.5774173736572266,
+      "type_of_activity": "Ενημέρωση έντυπης Αδείας (ν.4759/2020)",
+      "area": 328.8292236328125,
+      "type_of_activity_en": "Update of Paper Permit (Law 4759/2020)",
+      "category_of_activity": "Αναθεωρήσεις – Έντυπες Άδειες",
+      "category_of_activity_en": "Revisions – Printed Permits",
+      "details_of_activity": "ΕΝΗΜΕΡΩΣΗ ΤΗΣ ΥΠ' ΑΡΙΘΜΟΝ 13106/69, (ΑΝΑΘ.13736/69) ΕΝΤΥΠΗΣ ΟΙΚΟΔΟΜΙΚΗΣ ΑΔΕΙΑΣ ΓΙΑ ΕΣΩΤΕΡΙΚΕΣ ΔΙΑΡΡΥΘΜΙΣΕΙΣ",
+      "issue_date": "2026-10-30T13:43:49Z",
+      "publish_timestamp": "2026-11-01T05:54:22Z",
+      "submission_timestamp": "2026-11-01T05:54:22Z",
+      "organization_id": "99201077",
+      "decision_type_id": "2.4.6.1",
+      "status": "PUBLISHED",
+      "url": "https://diavgeia.gov.gr/luminapi/api/decisions/ΨΨΦΘ46Ψ842-ΖΞΞ",
+      "document_url": "https://diavgeia.gov.gr/doc/ΨΨΦΘ46Ψ842-ΖΞΞ",
+      "document_type": "ΠΡΑΞΗ",
+      "municipality_code_raw": "4501",
+      "community_raw": "ΑΘΗΝΑ",
+      "municipal_unit_raw": null,
+      "municipality_raw": "Αθηναίων",
+      "xorotaxiki_praxi_type": "Χορήγηση – αναστολή – τροποποίηση οικοδομικών αδειών",
+      "signer_ids": ["100014466"],
+      "unit_ids": ["77540"],
+      "thematic_category_ids": ["52"],
+      "private_data": false,
+      "version_id": "a1dbd694-65f6-41ff-bb1f-01e1422e9d86",
+      "document_checksum": null,
+      "attachments": [],
+      "warnings": null,
+      "corrected_version_id": null,
+      "co_competent": [],
+      "related_decisions": [],
+      "kaek": "050095337006",
+      "raw_kaek": "050095337006/0/0",
+      "company_name": null,
+      "address": "ΝΙΚΗΤΑΡΑ 6",
+      "latitude": 37.98423333896768,
+      "longitude": 23.731672764659823,
+      "postal_code": "10678",
+      "building_block": "71003",
+      "legal_entity_name": null,
+      "individual": "SURNAME FIRSTNAME",
+      "stakeholders": [
+        {
+          "capacity": "Ιδιοκτήτης",
+          "last_name": "SURNAME",
+          "first_name": "FIRSTNAME",
+          "type_of_right": "Πλήρης κυριότητα",
+          "share_percentage": "100"
+        }
+      ],
+      "polygon": {
+        "type": "Polygon",
+        "coordinates": "…"
+      },
+      "existing_building_metrics": {},
+      "permissible_building_metrics": {},
+      "realized_building_metrics": {},
+      "total_building_metrics": {},
+      "electronic_identifier": "17F603813E428804",
+      "application_no": "1876785",
+      "application_administrator_raw": "ENGINEER NAME (A.M. TEE:000000), ΠΟΛΙΤΙΚΟΣ ΜΗΧΑΝΙΚΟΣ[2021]",
+      "application_administrator": "ENGINEER NAME",
+      "administrator_tee_id": "000000",
+      "administrator_profession": "ΠΟΛΙΤΙΚΟΣ ΜΗΧΑΝΙΚΟΣ",
+      "administrator_signup_year": 2021,
+      "stage_en": null,
+      "stage_gr": null,
+      "permit_type_en": null,
+      "permit_type_gr": null,
+      "project_size": null,
+      "is_active": true,
+      "is_active_reference": true,
+      "is_duplicated": false,
+      "is_kaek_valid": true,
+      "is_polygon_verified": false
+    }
+  ]
+}
+```
+
+[Get a Greek building permit](/api-reference/endpoint/building-permits-get) shows a new apartment building with all four sets of building figures filled in.
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of results across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The permits on this page. |
+
+With `page=all`, the response is the plain array of permits instead.
+
+### Building permit object
+
+**The act**
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Ask Wire permit ID. |
+| `type_of_activity` | string | The act, in Greek, taken from the decision's subject before the colon, for example `Οικοδομική Άδεια (ν.4759/2020)`. `Άλλο` when the subject isn't one of the recognised permit acts. |
+| `type_of_activity_en` | string \| null | English translation, for example `Building Permit (Law 4759/2020)`, `Pre-approval of Building Permit (Law 4759/2020)`, `Demolition Permit (Law 4759/2020)`, `Approval of Small-Scale Building Works` or `Other`. `null` when there's no translation. |
+| `category_of_activity` | string \| null | Broader group of the act, in Greek. |
+| `category_of_activity_en` | string \| null | The group in English: `Building Permits & Preliminary Approvals`, `Demolition Permits & Preliminary Approvals`, `Revisions – Printed Permits`, `Small-Scale Works`, `Work Notifications`, `Certificates & Opinions`, `Subsequent Inspections`, `Special Buildings – Tourist & Complex Infrastructures`, `Antenna Constructions`, `Councils & Committees` or `Other`. |
+| `details_of_activity` | string \| null | Description of the works, from the decision's subject after the colon (the whole subject when the act is `Άλλο`). Free text, often in capitals. |
+| `permit_type_en`, `permit_type_gr` | string \| null | Permit type from e-Άδειες, in English and Greek, for example `Building Permit (v.4759/2020)` or `Approval of Small-Scale Works`. |
+| `stage_en`, `stage_gr` | string \| null | Stage of the application in e-Άδειες, for example `Approved` (`Έκδοση Άδειας`), `Revision` or `Planning`. |
+| `project_size` | string \| null | Project scale from e-Άδειες, for example `Local Project` or `Strategic Project`. |
+| `xorotaxiki_praxi_type` | string \| null | Diavgeia's type of spatial-planning act, in Greek, for example `Χορήγηση – αναστολή – τροποποίηση οικοδομικών αδειών` (granting, suspending or amending building permits). |
+| `document_type` | string \| null | Diavgeia document type, for example `ΠΡΑΞΗ` (act). |
+
+**The property**
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `property_type` | string \| null | Ask Wire's classification of what the permit concerns, in Greek capitals. |
+| `property_type_en` | string \| null | The classification in English: `Apartment Building`, `Apartment`, `House`, `Commercial / Office`, `Industrial / Agricultural`, `Tourist Accommodation`, `Pool / Surrounding Area` or `Legalization / Change of Use`. |
+| `property_type_score` | number \| null | Confidence of that classification, from `0` to `1`. Lower scores are less certain. |
+| `existing_building_metrics` | object | Building figures before the works. See [Building metrics object](#building-metrics-object). |
+| `permissible_building_metrics` | object | The maximum the planning rules allow on the plot. |
+| `realized_building_metrics` | object | What this permit builds. |
+| `total_building_metrics` | object | The result after the works. |
+
+**The plot and its location**
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `address` | string \| null | Street and number, as filed. |
+| `postal_code` | string \| null | Postal code, looked up from the coordinates. |
+| `latitude`, `longitude` | number \| null | Location of the plot, WGS84 decimal degrees. |
+| `polygon` | object \| null | Plot outline as a GeoJSON `Polygon`, `[longitude, latitude]` order. `{}` when there's no outline. |
+| `area` | number \| null | Plot area in m², supplied with the plot outline. |
+| `kaek` | string \| null | The plot's 12-digit KAEK, the Hellenic Cadastre property code, normalised. |
+| `raw_kaek` | string \| null | The KAEK as extracted from the permit documents, which can carry suffixes or other numbers, for example `050095337006/0/0`. |
+| `building_block` | string \| null | Urban block number (*οικοδομικό τετράγωνο*, ΟΤ). |
+| `region`, `regional_unit`, `municipality`, `municipal_unit`, `neighborhood` | object \| null | The divisions containing the plot's coordinates, as [division objects](#division-object). `null` when the permit has no coordinates or the level doesn't cover the point. |
+| `municipality_code_raw` | string \| null | Municipality code from Diavgeia's metadata, leading zeros removed. It matches the `code` of [List municipalities](/api-reference/endpoint/municipalities), for example `4501` for Athens, and is filled even when coordinates are missing. |
+| `municipality_raw`, `municipal_unit_raw`, `community_raw` | string \| null | Municipality, municipal unit or area, and town or settlement, as written in the application. |
+
+**The people**
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `developer` | string \| null | Kind of owner behind the permit: `Individual`, `Legal Entity` or `Mixed` (both). Despite its name, it doesn't hold a developer's name. |
+| `individual` | string \| null | Name of the owner when it is a person. |
+| `legal_entity_name` | string \| null | Name of the owner when it is a company or other legal entity. It is a name only, with no link to [List Greek companies](/api-reference/endpoint/companies-list). |
+| `stakeholders` | array | Owners listed on the permit. See [Stakeholder object](#stakeholder-object). |
+| `company_name` | string \| null | Not filled by the current data feed. Always `null` in practice. |
+| `application_administrator` | string \| null | Engineer or engineering firm managing the application in e-Άδειες. |
+| `application_administrator_raw` | string \| null | The same as published, with registration number, profession and registration year. |
+| `administrator_tee_id` | string \| null | The engineer's registration number at the Technical Chamber of Greece (TEE). |
+| `administrator_profession` | string \| null | Profession, in Greek, for example `ΠΟΛΙΤΙΚΟΣ ΜΗΧΑΝΙΚΟΣ` (civil engineer) or `ΤΕΧΝΙΚΗ ΕΤΑΙΡΕΙΑ` (engineering firm). |
+| `administrator_signup_year` | integer \| null | Year shown next to the profession, normally the engineer's registration year. |
+
+**Publication on Diavgeia**
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `ada` | string | The decision's unique Diavgeia posting number (ΑΔΑ), for example `ΨΩΑΗ46Ψ842-Π0Φ`. |
+| `protocol_number` | string | Protocol number given by the issuing office. |
+| `issue_date` | datetime | When the decision was issued. |
+| `submission_timestamp` | datetime | When it was submitted to Diavgeia. |
+| `publish_timestamp` | datetime | When it was published on Diavgeia. The list is sorted on this, newest first. |
+| `status` | string | Diavgeia status of the decision, for example `PUBLISHED`. |
+| `url` | string | Diavgeia API URL with the decision's metadata. |
+| `document_url` | string | URL of the decision document (PDF) on Diavgeia. |
+| `electronic_identifier` | string \| null | e-Άδειες electronic key of the act (*Ηλ. κλειδί πράξης*). |
+| `application_no` | string \| null | e-Άδειες application number. |
+| `organization_id` | string | Diavgeia ID of the publishing organisation. |
+| `unit_ids` | array of strings | Diavgeia IDs of the organisational units (such as the building office) that issued it. |
+| `signer_ids` | array of strings \| null | Diavgeia IDs of the signatories. |
+| `thematic_category_ids` | array of strings | Diavgeia thematic category IDs. |
+| `decision_type_id` | string | Diavgeia decision type code, for example `2.4.6.1`. |
+| `version_id` | string (UUID) | Diavgeia version of the decision. |
+| `corrected_version_id` | string (UUID) \| null | The version this one corrects, if any. |
+| `private_data` | boolean | Diavgeia flag that the decision contains personal data. |
+| `document_checksum` | string \| null | Checksum of the document, when Diavgeia provides it. |
+| `attachments` | array | Attachments listed on Diavgeia. Usually empty. |
+| `co_competent` | array | Other bodies sharing competence for the decision. Usually empty. |
+| `related_decisions` | array | Related Diavgeia decisions. Usually empty. |
+| `warnings` | string \| null | Warnings attached to the decision on Diavgeia. Usually `null`. |
+
+**Ask Wire flags and timestamps**
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `is_active` | boolean | Whether Ask Wire's data team treats the permit as active. |
+| `is_active_reference` | boolean | Data-team flag used alongside `is_active`. |
+| `is_duplicated` | boolean | `true` when the data team marked the record as a duplicate of another permit. Skip these when you count permits. |
+| `is_kaek_valid` | boolean | Whether the `kaek` is considered a valid cadastral code. |
+| `is_polygon_verified` | boolean | `true` when the plot outline was checked by hand because the permit couldn't be matched to a KAEK (done for Rhodes and Kos). |
+| `created_at`, `modified_at` | datetime | When Ask Wire loaded and last updated the record. |
+
+### Building metrics object
+
+Each of the four metrics fields is an object with these keys, or `{}` when the permit has no figures. A `0` usually means the figure wasn't given (for example, existing figures for a new building on an empty plot).
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `building_coverage` | number | Plot area covered by buildings, in m². |
+| `building_buildup` | number | Built floor area that counts towards the building allowance, in m². |
+| `uncovered_land` | number | Plot area left uncovered, in m². |
+| `building_volume` | number | Building volume, in m³. |
+| `max_height` | number | Maximum building height, in metres. |
+| `num_floors` | integer | Number of floors. |
+| `parking_spaces` | integer | Number of parking spaces. |
+
+### Stakeholder object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `last_name` | string | Surname, or the full name of a legal entity. |
+| `first_name` | string | First name. `-` for a legal entity. |
+| `capacity` | string | Role on the permit, in Greek, for example `Ιδιοκτήτης` (owner). |
+| `type_of_right` | string | Right held, in Greek, for example `Πλήρης κυριότητα` (full ownership). `-` when not given. |
+| `share_percentage` | string | Share held, as a percentage, for example `100`. |
+
+### Division object
+
+| Field     | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Administrative division ID, the same IDs as [Locate a coordinate](/api-reference/endpoint/locate) returns. |
+| `name_en` | string  | English name. |
+| `name_gr` | string  | Greek name. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403` | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is invalid, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `403` | The account doesn't have building permit access. | `{"detail": "Don't have permission"}` |
+| `404` | `page` is past the last page. | `{"detail": "Invalid page."}` |
+| `500` | `municipality_id` or `regional_unit_id` contains a value that isn't an integer. | An HTML "Server Error (500)" page. |
+
+---
+
+## Related endpoints
+
+- [Get a Greek building permit](/api-reference/endpoint/building-permits-get): one permit by `id`.
+- [Search a parcel by KAEK](/api-reference/endpoint/kaek-search) and [Geocode an address](/api-reference/endpoint/geocode-address): find a property's KAEK and coordinates.
+- [Locate a coordinate](/api-reference/endpoint/locate), [List municipalities](/api-reference/endpoint/municipalities), [List regional units](/api-reference/endpoint/regional-units): IDs for the location filters.
+- [List Greek property transactions](/api-reference/endpoint/gr-transactions-list): recorded sales in the same areas.
+- [List Greek companies](/api-reference/endpoint/companies-list): the Greek business register.

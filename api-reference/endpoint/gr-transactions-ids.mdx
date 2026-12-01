@@ -1,0 +1,141 @@
+---
+title: "List Greek transaction IDs"
+description: "Only the IDs of recorded Greek property transactions that match your filters, for counting or batch work."
+openapi: "GET /api/transactions/ids/"
+---
+
+## Overview
+
+Returns just the `id` of each recorded Greek property transaction that matches your filters. It takes the same filters as [List Greek property transactions](/api-reference/endpoint/gr-transactions-list), which explains what a transaction is, where the data comes from and how the location fields work. Each item is `{"id": …}` and nothing else.
+
+Two things differ from the full list:
+
+- **It includes records without a price per m².** The full list leaves out records whose `price_per_sqm` is missing or zero (for example, a sale with no recorded area). This endpoint doesn't, so its `count` is higher for the same filters. On 1 December 2026 it returned 342,637 IDs against 331,905 records in the full list.
+- **It has no `fields` parameter.** Each item only ever holds `id`.
+
+Use the IDs with [Get a Greek property transaction](/api-reference/endpoint/gr-transactions-get) to open individual records. Ask Wire reloads a whole year of transactions at a time and the reload assigns new IDs, so use IDs soon after you fetch them rather than storing them.
+
+Access works exactly as on the full list: the same permissions, the same recent-sales limit (`contracted_at_before` required and at least 180 days old on plans without recent transactions) and the same geography limit (`administrative_division_level_5` required on plans covering part of Greece). See [Who can see what](/api-reference/endpoint/gr-transactions-list#who-can-see-what).
+
+---
+
+## When to use it
+
+- Count the recorded sales that match a set of filters without downloading the records (`page_size=1` and read `count`).
+- Collect every matching ID in one call with `page=all`, then open the records you need.
+- Check whether any transaction matches a filter at all.
+
+For the records themselves, use [List Greek property transactions](/api-reference/endpoint/gr-transactions-list): with `fields=id,price,contracted_at` it returns small records in one call, which is usually better than collecting IDs and opening each one. For statistics, use [Greece sales activity](/api-reference/endpoint/greece-sales-activity).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+All parameters are optional and combine with AND. Unknown parameters are ignored.
+
+| Parameter | Type | Values / format | Description |
+| --------- | ---- | --------------- | ----------- |
+| `page` | integer \| `all` | `1`, `2`, … or `all` | Page number, 1-based. `page=all` turns pagination off and returns every matching ID as a plain JSON array. Combine `all` with filters: the unfiltered set holds over 340,000 IDs. |
+| `page_size` | integer | Default `10`, verified up to `500` | Results per page. |
+| `contracted_at_after`, `contracted_at_before` | date | `YYYY-MM-DD` | Contract date on or after / on or before (inclusive). |
+| `property_type` | string list | `apartment`, `house`, `commercial`, `industrial`, `warehouse`, `plot`, `parking`, `other` | Comma-separated; matches any. Exact and case-sensitive. |
+| `min_price`, `max_price` | number | Euros | Price range (inclusive). |
+| `min_build_area`, `max_build_area` | number | m² | `main_area` range (inclusive). |
+| `min_land_area`, `max_land_area` | number | m² | `parcel_area` range (inclusive). |
+| `min_construction_year`, `max_construction_year` | integer | Year | Construction year range (inclusive). |
+| `municipality`, `municipal_unit`, `regional_unit`, `region` | integer | Division `id` | Exact match on the division. An unknown ID returns `400`. |
+| `administrative_division_level_5`, `administrative_division_level_6` | string | Comma-separated division IDs | Matches any of the IDs, **as a substring** (`112` also matches `1120`). Prefer `municipality` and `municipal_unit` for exact matches. |
+
+Every other transaction field also works as an exact-match filter, as listed on [List Greek property transactions](/api-reference/endpoint/gr-transactions-list#other-exact-match-filters).
+
+Results come newest contract first. There is no ordering parameter.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/transactions/ids/?municipality=328&contracted_at_after=2026-09-15&page=all" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (`page_size=3`, nothing shortened):
+
+```json
+{
+  "count": 342637,
+  "next": "http://pandora.ask-wire.com/api/transactions/ids/?page=2&page_size=3",
+  "previous": null,
+  "results": [
+    {
+      "id": 539299
+    },
+    {
+      "id": 539300
+    },
+    {
+      "id": 540495
+    }
+  ]
+}
+```
+
+With `page=all`, the same request as the example above returned a plain array:
+
+```json
+[
+  { "id": 539299 },
+  { "id": 539300 },
+  { "id": 540027 },
+  { "id": 540028 },
+  { "id": 539298 },
+  { "id": 538769 },
+  { "id": 538768 },
+  { "id": 540026 }
+]
+```
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of matching transactions, including those without a price per m². |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | One object per transaction on this page. |
+| `results[].id` | integer    | Transaction ID, for [Get a Greek property transaction](/api-reference/endpoint/gr-transactions-get). |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400` | A date is not a valid `YYYY-MM-DD` date. | `{"contracted_at": ["Enter a valid date."]}` |
+| `400` | A number filter is not a number. | `{"min_price": ["Enter a number."]}` |
+| `400` | A division filter is not an existing division ID. | `{"municipality": ["Select a valid choice. That choice is not one of the available choices."]}` |
+| `403` | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is invalid, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `403` | The account has no Greek transaction access. | `{"detail": "Don't have permission"}` |
+| `403` | The account lacks extended transaction access, or the request breaks the plan's recent-sales or geography limit. | `{"detail": "You do not have permission to perform this action."}` |
+| `404` | `page` is past the last page. | `{"detail": "Invalid page."}` |
+
+---
+
+## Related endpoints
+
+- [List Greek property transactions](/api-reference/endpoint/gr-transactions-list): the full records, with the same filters.
+- [Get a Greek property transaction](/api-reference/endpoint/gr-transactions-get): one record by `id`.
+- [Greece sales activity](/api-reference/endpoint/greece-sales-activity): statistics over the same records.
+- [Locate a coordinate](/api-reference/endpoint/locate), [List municipalities](/api-reference/endpoint/municipalities), [List municipal units](/api-reference/endpoint/municipal-units): IDs for the location filters.

@@ -1,0 +1,97 @@
+---
+title: "List Cyprus project developers"
+description: "Every developer behind a new-build project you can see, with the ID to filter projects by."
+openapi: "GET /core/projects/developers/"
+---
+
+## Overview
+
+A *developer* is the company that builds and sells a new-build [project](/api-reference/endpoint/cy-projects-list), for example `ABRAJ DEVELOPMENTS` or `Aphrodite Hills Resort`. This endpoint lists every developer that has at least one project you can see, once each, as `id` and `name`.
+
+Use the `id` as `developer_ids` on [List Cyprus projects](/api-reference/endpoint/cy-projects-list). The same `{ id, name }` object appears as `project_developer` on every project. Names are as Ask Wire records them, so capitalisation varies.
+
+### Which developers you see
+
+The list follows your project access list (see [List Cyprus projects](/api-reference/endpoint/cy-projects-list#which-projects-you-see)). A developer appears only if one of its projects is visible to you. Projects without a developer don't contribute. An account with no project access list gets an empty array.
+
+### Format
+
+The response is a plain JSON array with no pagination and no filters; `page` and `page_size` are ignored. The order isn't guaranteed, so sort by `name` yourself. The verified response held 793 developers.
+
+---
+
+## When to use it
+
+- "Which developers are active in my area?" List the developers, then get their projects with `developer_ids`.
+- "What's the ID of Africanos Property Developers?" Search the array by `name`, case-insensitively.
+- Fill a developer picker in a search form.
+
+Use something else when:
+
+- You want the projects themselves: [List Cyprus projects](/api-reference/endpoint/cy-projects-list).
+- You want the developer named on a sale record: [Get a Cyprus property transaction](/api-reference/endpoint/cy-transactions-get) has a `developer` name for sales linked to a project.
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/projects/developers/" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (array shortened to three items):
+
+```json
+[
+  {
+    "id": 1,
+    "name": "5 QUEENS"
+  },
+  {
+    "id": 2,
+    "name": "A.N. ALLNEW INVESTMENTS HOLDING LTD"
+  },
+  {
+    "id": 5,
+    "name": "ABRAJ DEVELOPMENTS"
+  }
+]
+```
+
+### Developer object
+
+| Field  | Type    | Description |
+| ------ | ------- | ----------- |
+| `id`   | integer | Developer ID. Pass it as `developer_ids` to [List Cyprus projects](/api-reference/endpoint/cy-projects-list). |
+| `name` | string  | Developer name, as Ask Wire records it. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `403` | The token is missing, invalid or revoked. | `{"detail": "Invalid API token"}` |
+| `403` | Your account lacks the projects permission. | `{"detail": "Don't have permission"}` |
+
+---
+
+## Related endpoints
+
+- [List Cyprus projects](/api-reference/endpoint/cy-projects-list): projects filtered by `developer_ids`.
+- [Get a Cyprus project](/api-reference/endpoint/cy-projects-get): one project, with its developer.
+- [List units of a Cyprus project](/api-reference/endpoint/cy-project-units): a project's units and prices.

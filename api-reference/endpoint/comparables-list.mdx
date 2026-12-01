@@ -1,0 +1,390 @@
+---
+title: "List comparables"
+description: "Page through the market evidence behind your valuations, most similar first, filtered by report, kind, segment, price, size and date."
+openapi: "GET /api/comps/"
+---
+
+## Overview
+
+A *comparable* is one market record used as evidence in a valuation: an advert, a foreclosure auction or, in Cyprus, a registered sale, found near one of your assets and scored for how similar it is. Each comparable belongs to exactly one [similarity report](/api-reference/endpoint/similarity-reports-get) (`similarity_report`). It holds a snapshot of the record taken when the report was calculated, not a live link to it.
+
+Each comparable holds:
+
+- **What it is**: `kind` (sale or rent evidence), `listing_kind` (the market segment), identifiers of the source record (`listing_id`, `transaction_similar_id`, `source`, `listing_url`), its position and photos.
+- **The evidence**: `price`, `price_sqm`, areas, construction year, rooms, floor, `posted_at` and, for Cyprus transactions, `transaction_date` and `cadastral_data` (parcel, registration and zoning).
+- **How the valuation uses it**: `similarity`, the selection flags, `weight_percentage`, eight adjustment multipliers, and the resulting `adjusted_price_sqm` and `weighted_adjusted_price_sqm`.
+
+How the selection flags, weights and adjustments work:
+
+- `in_pool`: the comparable passes the report's current filters (market segments and similarity bands). Comparables outside the pool are kept but ignored.
+- `selected`: the comparable counts in the valuation. At first the 10 most similar comparables of each kind (sale and rent) are selected; a valuer can change the selection in the Ask Wire app.
+- `visualised`: the comparable is shown in the exported marketability report. A comparable that isn't selected isn't shown.
+- `weight_percentage`: its share of the estimate. The selected comparables of one kind sum to 1. Weights start in proportion to similarity and a valuer can edit them.
+- Adjustment multipliers (`location_percentage` to `key_features_percentage`): a valuer's corrections for differences from the asset. `1.0` means no adjustment.
+
+The arithmetic: `adjusted_price_sqm` = `price_sqm` × the eight multipliers, and `weighted_adjusted_price_sqm` = `adjusted_price_sqm` × `weight_percentage`. The sum of `weighted_adjusted_price_sqm` over the selected sale comparables is the report's `adjusted_price_sqm`, and over the selected rent comparables its `rental_adjusted_price_sqm`. For example, the ten selected sale comparables of report 16158 sum to €1,939.90 per m², which is the report's `adjusted_price_sqm`.
+
+How it links to other resources:
+
+- `similarity_report` → [Get a similarity report](/api-reference/endpoint/similarity-reports-get). That report's `marketability_report` → [Get a marketability report](/api-reference/endpoint/marketability-reports-get), and its `asset` → [Get one of your properties](/api-reference/endpoint/assets-get).
+- Greece: `listing_id` is the market property's reference ID. Pass it to [Retrieve a property by reference ID](/api-reference/endpoint/get-by-reference-id) for the full, current advert, which also gives you its Ask Wire `id` for [Retrieve a property](/api-reference/endpoint/get-by-id).
+- Cyprus: `transaction_similar_id` (`txn-…`) → [Get a Cyprus transaction](/api-reference/endpoint/cy-transactions-get). Listing comparables carry a Cyprus listing ID (`lis-…`) in `listing_id`; [Search Cyprus listings](/api-reference/endpoint/cy-listings-search) covers Cyprus adverts. The parcel in `cadastral_data` → [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel) and [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration).
+
+Your API token only reaches comparables of your organisation's own similarity reports (reports whose `client_id` is your client), and this endpoint only returns comparables in the pool (`in_pool: true`). If the token's user has no organisation, the result is empty. A `similarity_report_id` that isn't yours returns an empty result, not `404`.
+
+This endpoint is read-only: it has no write methods.
+
+---
+
+## When to use it
+
+- Show the evidence behind a valuation: `similarity_report_id` plus `selected=true` gives the comparables that set the price.
+- Explain an estimate: their prices per m², weights and adjustments add up to the report's `adjusted_price_sqm`.
+- Explore the wider pool of a report: cheaper or bigger alternatives (`price_max`, `build_area_min`), only transactions (`listing_kinds=transactions`), only recent adverts (`first_seen=90`).
+- Find foreclosure evidence in Greece: `listing_kinds=foreclosure,sold_foreclosure`.
+
+Use another endpoint for nearby needs:
+
+- Every pool comparable of a report in one response: [List all comparables](/api-reference/endpoint/comparables-all).
+- One comparable by ID, including ones outside the pool: [Get a comparable](/api-reference/endpoint/comparables-get).
+- The report's totals: [Get a similarity report](/api-reference/endpoint/similarity-reports-get).
+- The live advert behind a Greek comparable: [Retrieve a property by reference ID](/api-reference/endpoint/get-by-reference-id) with `listing_id`.
+- Market adverts that are not tied to one of your valuations: [List properties](/api-reference/endpoint/get).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Query parameters
+
+| Parameter | Type | Values / format | Description |
+| --------- | ---- | --------------- | ----------- |
+| `page` | integer | `1`, `2`, … | Page number (1-based). Default `1`. `page=all` is not supported and returns `404`. |
+| `page_size` | integer | 1 or more | Results per page. Default `10`. No upper limit is enforced, so keep it reasonable (for example 100). |
+| `similarity_report_id` | integer | Report ID | Only comparables of this similarity report. Pass it on almost every call. |
+| `kind` | string | `sale`, `rent` | Sale or rent evidence. Case-insensitive exact match; any other value returns nothing. |
+| `listing_kinds` | string | Comma-separated: `open_market`, `reo`, `foreclosure`, `sold_foreclosure`, `rent`, `transactions` | Only these market segments. Exact, case-sensitive. |
+| `selected` | boolean | `true`, `false` (or `1`, `0`) | Only comparables used, or not used, in the valuation. Other values are ignored. |
+| `visualised` | boolean | `true`, `false` (or `1`, `0`) | Only comparables shown, or not shown, in the exported report. Other values are ignored. |
+| `price_min`, `price_max` | number | Euros | Range on `price`, bounds included. |
+| `price_sqm_min`, `price_sqm_max` | number | Euros per m² | Range on `price_sqm`, bounds included. |
+| `build_area_min`, `build_area_max` | number | m² | Range on `build_area`, bounds included. |
+| `land_area_min`, `land_area_max` | number | m² | Range on `land_area`, bounds included. |
+| `construction_year_min`, `construction_year_max` | number | Year | Range on `construction_year`, bounds included. |
+| `rooms_min`, `rooms_max` | number | Count | Range on `number_of_bedrooms`, bounds included. |
+| `floor`, `floor_number` | number | Floor | Exact `floor_number`. Two names for the same filter. |
+| `garage`, `renovated` | string | `true`, `false`, `null` | Match the flag; `null` matches comparables where it is unknown. Other values are ignored. |
+| `zone_classification` | string | Comma-separated: `residential`, `touristic`, `commercial`, `husbandry`, `industrial`, `agricultural`, `other`, `public_uses`, `mixed_uses`, `protection_zone`, `offices` | Only comparables whose parcel zone has one of these uses. Only Cyprus transaction comparables have a zone, so this leaves out every listing. |
+| `first_seen` | integer | Days, 1 or more | Listing comparables first seen (`posted_at`) in the last N days. Transaction comparables are not affected. |
+| `transaction_date` | integer | Days, 1 or more | Transaction comparables dated (`transaction_date`) in the last N days. Listing comparables are not affected. |
+
+Filters combine with AND. A rule on a field that is `null` leaves the comparable out (for example `build_area_min` drops comparables without a build area). Unknown parameters are ignored, so a misspelt filter returns everything.
+
+Results are ordered by `similarity`, highest first. Comparables with the same similarity have no fixed order between them, so one can move between pages. To read a whole report reliably, use [List all comparables](/api-reference/endpoint/comparables-all).
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/comps/?similarity_report_id=16158&selected=true&kind=sale&page_size=10" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 for `?similarity_report_id=16158&page_size=2`, a Cyprus report (one Land Registry transaction and one advert):
+
+```json
+{
+  "count": 421,
+  "next": "http://pandora.ask-wire.com/api/comps/?page=2&page_size=2&similarity_report_id=16158",
+  "previous": null,
+  "results": [
+    {
+      "id": 9568501,
+      "location_percentage": 1.0,
+      "size_percentage": 1.0,
+      "floor_percentage": 1.0,
+      "age_percentage": 1.0,
+      "source_percentage": 1.0,
+      "condition_percentage": 1.0,
+      "quality_traits_percentage": 1.0,
+      "key_features_percentage": 1.0,
+      "weight_percentage": 0.1,
+      "images": null,
+      "adjusted_price_sqm": 2184.0,
+      "weighted_adjusted_price_sqm": 218.4,
+      "deleted": false,
+      "created_at": "2026-12-01T13:10:22.051698Z",
+      "modified_at": "2026-12-01T13:10:26.336401Z",
+      "build_area": 289.0,
+      "land_area": 616.0,
+      "price": "640000.0000",
+      "price_sqm": "2184.0000",
+      "address": null,
+      "construction_year": 2008,
+      "number_of_bedrooms": null,
+      "number_of_bathrooms": null,
+      "listing_url": null,
+      "source": null,
+      "listing_id": "txn-SEUwyfjUx",
+      "listing_kind": "transactions",
+      "transaction_similar_id": "txn-SEUwyfjUx",
+      "transaction_kind": "cos",
+      "similarity": 0.9475,
+      "visualised": true,
+      "selected": true,
+      "kind": "sale",
+      "latitude": 34.9447159852054,
+      "longitude": 33.58301305105206,
+      "posted_at": "2026-10-27T00:00:00Z",
+      "floor_number": null,
+      "renovated": null,
+      "building_floor_count": null,
+      "garage": null,
+      "property_type": "House",
+      "in_pool": true,
+      "transaction_date": "2026-10-27T00:00:00Z",
+      "cadastral_data": {
+        "zone_data": {
+          "name": "Κα5",
+          "building_ratio": 1.0,
+          "classification": "residential",
+          "coverage_ratio": 0.5,
+          "max_building_floors": 3,
+          "max_building_height": 13.5,
+          "parcel_assignment_percentage": 1.0
+        },
+        "parcel_data": {
+          "plan": "47W1",
+          "plot": "1065",
+          "sheet": "40"
+        },
+        "registration_block": "0",
+        "registration_number": "5844",
+        "transaction_agreement_date": "2026-10-27T00:00:00+00:00",
+        "transaction_acceptance_date": "2026-10-30T00:00:00+00:00",
+        "transaction_first_seen_at_date": "2026-10-27T00:00:00+00:00"
+      },
+      "similarity_report": 16158
+    },
+    {
+      "id": 9568502,
+      "location_percentage": 1.0,
+      "size_percentage": 1.0,
+      "floor_percentage": 1.0,
+      "age_percentage": 1.0,
+      "source_percentage": 1.0,
+      "condition_percentage": 1.0,
+      "quality_traits_percentage": 1.0,
+      "key_features_percentage": 1.0,
+      "weight_percentage": 0.1,
+      "images": null,
+      "adjusted_price_sqm": 2307.6923,
+      "weighted_adjusted_price_sqm": 230.76923,
+      "deleted": false,
+      "created_at": "2026-12-01T13:10:22.068926Z",
+      "modified_at": "2026-12-01T13:10:26.340753Z",
+      "build_area": 260.0,
+      "land_area": null,
+      "price": "600000.0000",
+      "price_sqm": "2307.6923",
+      "address": null,
+      "construction_year": 2011,
+      "number_of_bedrooms": 4,
+      "number_of_bathrooms": null,
+      "listing_url": null,
+      "source": null,
+      "listing_id": "lis-JRTTnFXnc",
+      "listing_kind": "open_market",
+      "transaction_similar_id": null,
+      "transaction_kind": null,
+      "similarity": 0.91,
+      "visualised": true,
+      "selected": true,
+      "kind": "sale",
+      "latitude": 34.94591,
+      "longitude": 33.58616,
+      "posted_at": "2026-11-13T16:34:10.045419Z",
+      "floor_number": null,
+      "renovated": null,
+      "building_floor_count": null,
+      "garage": null,
+      "property_type": "House",
+      "in_pool": true,
+      "transaction_date": null,
+      "cadastral_data": {},
+      "similarity_report": 16158
+    }
+  ]
+}
+```
+
+A Greek comparable from the same endpoint (`?similarity_report_id=7341&kind=sale`), with its photo list shortened to two items:
+
+```json
+{
+  "id": 2444831,
+  "location_percentage": 1.0,
+  "size_percentage": 1.0,
+  "floor_percentage": 1.0,
+  "age_percentage": 1.0,
+  "source_percentage": 1.0,
+  "condition_percentage": 1.0,
+  "quality_traits_percentage": 1.0,
+  "key_features_percentage": 1.0,
+  "weight_percentage": 0.1,
+  "images": [
+    "https://static-cz.car.gr/49118348_9cj_b.jpeg",
+    "https://static-cz.car.gr/49118348_58A_b.jpeg"
+  ],
+  "adjusted_price_sqm": 3023.0,
+  "weighted_adjusted_price_sqm": 302.3,
+  "deleted": false,
+  "created_at": "2025-11-07T11:02:36.139790Z",
+  "modified_at": "2026-03-23T15:43:27.867422Z",
+  "build_area": 86.0,
+  "land_area": null,
+  "price": "260000.0000",
+  "price_sqm": "3023.0000",
+  "address": "Kalithea, Athens - south, 17675, Greece",
+  "construction_year": 1980,
+  "number_of_bedrooms": 2,
+  "number_of_bathrooms": 1,
+  "listing_url": "https://www.plot.gr/49118348-diamerisma-86-tm-gia-pwlisi-athina-notia-proastia-kallithea",
+  "source": "focus_properties_real_estate",
+  "listing_id": "focus_properties_real_estate:XvlP623A2JG5",
+  "listing_kind": "open_market",
+  "transaction_similar_id": null,
+  "transaction_kind": null,
+  "similarity": 0.8075,
+  "visualised": true,
+  "selected": true,
+  "kind": "sale",
+  "latitude": 37.952721,
+  "longitude": 23.695444,
+  "posted_at": "2025-09-25T00:00:00Z",
+  "floor_number": 4,
+  "renovated": null,
+  "building_floor_count": null,
+  "garage": null,
+  "property_type": "Apartment",
+  "in_pool": true,
+  "transaction_date": null,
+  "cadastral_data": null,
+  "similarity_report": 7341
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of results across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The records on this page. |
+
+### Comparable object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | integer | Comparable ID. Changes when the report is recalculated, because its comparables are then recreated. |
+| `similarity_report` | integer | The similarity report this comparable is evidence for. See [Get a similarity report](/api-reference/endpoint/similarity-reports-get). |
+| `kind` | string | Which side of the valuation it is evidence for: `sale` (prices) or `rent` (monthly rents). |
+| `listing_kind` | string \| null | Market segment. `open_market`: an ordinary advert. `reo`: a bank- or servicer-owned property advertised for sale (Greece). `foreclosure`: an auction that hasn't been awarded (Greece). `sold_foreclosure`: an auction conducted and awarded (Greece). `rent`: a Greek rental advert. `transactions`: a registered Land Registry sale (Cyprus). `sale`: legacy value. |
+| `listing_id` | string \| null | ID of the source record. Greece: the property's reference ID (`source:identifier`), which you pass to [Retrieve a property by reference ID](/api-reference/endpoint/get-by-reference-id) to get the full advert and its Ask Wire `id` for [Retrieve a property](/api-reference/endpoint/get-by-id). Cyprus: a listing ID (`lis-…`) or a transaction ID (`txn-…`). |
+| `transaction_similar_id` | string \| null | Cyprus transactions only: the transaction ID (`txn-…`). See [Get a Cyprus transaction](/api-reference/endpoint/cy-transactions-get). |
+| `transaction_kind` | string \| null | Cyprus transactions only: `cos` (a contract of sale) or `sale` (a sale transfer). |
+| `source` | string \| null | Greece: where the advert came from, as an agency or portal slug (for example `eauction_greece`). `null` in Cyprus. |
+| `listing_url` | string \| null | Greece: link to the original advert. `null` in Cyprus. |
+| `images` | array of strings \| null | Greece: photo URLs from the advert. `null` when there are none. |
+| `address` | string \| null | Greece: address as published. `null` in Cyprus. |
+| `latitude`, `longitude` | number \| null | WGS84 position of the comparable. |
+| `property_type` | string \| null | Greece: the advert's property type. Cyprus: the asset's property type (comparables always match it). |
+| `price` | string (decimal) \| null | Asking price, sale price or (for `kind: rent`) monthly rent, euros. |
+| `price_sqm` | string (decimal) \| null | Price per m², euros (monthly rent per m² for `kind: rent`). For `Plot` and `Field` reports it is per m² of land. Comparables without it are never selected. |
+| `build_area` | number \| null | Build area, m². |
+| `land_area` | number \| null | Land area, m². |
+| `construction_year` | integer \| null | Construction year. |
+| `number_of_bedrooms` | integer \| null | Bedrooms. |
+| `number_of_bathrooms` | integer \| null | Bathrooms (Greece only). |
+| `floor_number` | integer \| null | Floor. |
+| `building_floor_count` | integer \| null | Floors in the building (Greece only). |
+| `renovated`, `garage` | boolean \| null | Renovated and garage flags from the advert (Greece only). |
+| `posted_at` | datetime \| null | Listings: when Ask Wire first saw the advert. Cyprus transactions: the transaction date. |
+| `transaction_date` | datetime \| null | Cyprus transactions only: the transaction date. `null` for listings. |
+| `cadastral_data` | object \| null | Cyprus transactions: parcel, registration and zoning details (see below). `{}` for Cyprus listings, `null` in Greece. |
+| `similarity` | number | How similar it is to the asset, 0 to 1: a score per factor (location, date, build area, land area, construction year, floor, building floors) multiplied by the report's weight for that factor and summed. Always above 0.5, because weaker candidates are discarded. |
+| `in_pool` | boolean | Whether it passes the report's current segment and similarity-band filters. The list endpoints only return `true`. |
+| `selected` | boolean | Whether it counts in the valuation. At first, the 10 most similar comparables of each kind are selected. |
+| `visualised` | boolean | Whether it is shown in the exported marketability report. A comparable that isn't selected isn't shown. |
+| `weight_percentage` | number \| null | Its share of the estimate, 0 to 1, rounded to three decimals. The selected comparables of one kind sum to 1. Set in proportion to similarity, then adjustable by a valuer. `null` when never weighted; a deselected comparable can keep an old weight, which is then ignored. |
+| `location_percentage`, `size_percentage`, `floor_percentage`, `age_percentage`, `source_percentage`, `condition_percentage`, `quality_traits_percentage`, `key_features_percentage` | number | Adjustment multipliers a valuer applies for differences from the asset: location, size, floor, age, source type, condition, quality traits and key features. `1.0` (the default) means no adjustment; `1.05` raises this comparable's price per m² by 5 %. |
+| `adjusted_price_sqm` | number \| null | `price_sqm` × all eight multipliers, euros. `null` without `price_sqm`. |
+| `weighted_adjusted_price_sqm` | number \| null | `adjusted_price_sqm` × `weight_percentage`, euros. `null` when either is missing. Summed over the selected sale comparables it gives the report's `adjusted_price_sqm`. |
+| `deleted` | boolean | Always `false`: deleted comparables are not returned. |
+| `created_at`, `modified_at` | datetime | Record timestamps (UTC). |
+
+### Cadastral data object
+
+`cadastral_data` on Cyprus transaction comparables.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `parcel_data` | object | Land Registry parcel: `sheet`, `plan` and `plot` (parcel number), all strings. Look the parcel up with [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel). |
+| `registration_block`, `registration_number` | string \| null | Land Registry registration block and number. See [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration). |
+| `zone_data` | object | Planning zone of the parcel (see below). |
+| `transaction_agreement_date` | string \| null | Agreement date (ISO 8601). |
+| `transaction_acceptance_date` | string \| null | Acceptance date (ISO 8601). |
+| `transaction_first_seen_at_date` | string \| null | Date Ask Wire uses as the transaction date (ISO 8601); the same as `transaction_date`. |
+
+### Zone data object
+
+`cadastral_data.zone_data`.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `name` | string \| null | Zone code, for example `Κα5`. |
+| `classification` | string \| null | Zone use: `residential`, `touristic`, `commercial`, `husbandry`, `industrial`, `agricultural`, `other`, `public_uses`, `mixed_uses`, `protection_zone`, `offices`. |
+| `coverage_ratio` | number \| null | Maximum share of the plot that may be built on, as a fraction. |
+| `building_ratio` | number \| null | Building coefficient: maximum floor area as a multiple of the plot area. |
+| `max_building_floors` | integer \| null | Maximum number of floors. |
+| `max_building_height` | number \| null | Maximum building height, metres. |
+| `parcel_assignment_percentage` | number \| null | Share of the parcel inside this zone, as a fraction. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400` | A number filter isn't a number. | `{"price_min": ["Enter a number."]}` |
+| `400` | `first_seen` or `transaction_date` is below 1. | `{"first_seen": ["Ensure this value is greater than or equal to 1."]}` |
+| `403` | No `Api-Token` header. | `{"detail": "Invalid authorization header"}` |
+| `403` | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `404` | `page` is past the last page, or not a number. | `{"detail": "Invalid page."}` |
+
+---
+
+## Related endpoints
+
+- [List all comparables](/api-reference/endpoint/comparables-all): the same filters, every result in one response.
+- [Get a comparable](/api-reference/endpoint/comparables-get): one comparable by ID.
+- [Get a similarity report](/api-reference/endpoint/similarity-reports-get): the report a comparable belongs to.
+- [List similarity reports](/api-reference/endpoint/similarity-reports-list): your reports, to find a `similarity_report_id`.
+- [Get a marketability report](/api-reference/endpoint/marketability-reports-get): the valuation document the report feeds.
+- [Retrieve a property by reference ID](/api-reference/endpoint/get-by-reference-id): the advert behind a Greek comparable.
+- [Retrieve a property](/api-reference/endpoint/get-by-id): the same advert by Ask Wire ID.
+- [Get a Cyprus transaction](/api-reference/endpoint/cy-transactions-get): the transaction behind a Cyprus comparable.
+- [Search Cyprus listings](/api-reference/endpoint/cy-listings-search): Cyprus adverts.
+- [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel): the parcel in `cadastral_data`.

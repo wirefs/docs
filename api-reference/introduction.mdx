@@ -11,12 +11,15 @@ description: "What the Ask Wire API covers, how its data is organised, and how t
 
 ## What the API is
 
-The Ask Wire API exposes Ask Wire's real estate data platform for Greece and Cyprus. It answers four kinds of question:
+The Ask Wire API exposes Ask Wire's real estate data platform for Greece and Cyprus. It answers these kinds of question:
 
-- **What properties do I manage?** Your organisation's own property records, called *assets*. You create, read, update and delete them, and each one can carry a valuation (a *marketability report*) that you export as a PDF or Word document.
-- **What is on the market?** Public *properties*: sale and rental listings collected from Greek property portals, plus foreclosures (bank and servicer auctions). Each property links to the *seller* that published it.
-- **Where is it?** Reference geography. In Greece this is the administrative hierarchy (region → regional unit → municipality → municipal unit → neighbourhood). In Cyprus it is the district → village or municipality → quarter hierarchy, plus the cadastral system of sheets, plans, blocks and parcels that the Land Registry uses to identify plots.
-- **What is the market doing?** Aggregated sales statistics for an area and period: number of sales, total volume, median price, quartiles and price bands.
+- **What properties do I manage?** Your organisation's own property records, called *assets*. You create, read, update and delete them.
+- **What are they worth?** Ask Wire values your assets, often in batches called *valuation orders*. Each valuation is a *marketability report*: the valuation document, which you export as a PDF or Word file. Its figures come from a *similarity report*, the analysis that scores market evidence (*comparables*) against the asset and turns the most similar into a price, a rent and a yield.
+- **What is on the market?** In Greece, public *properties*: sale and rental listings collected from Greek property portals, plus foreclosures (bank and servicer auctions), each linked to the *seller* that published it. In Cyprus, *listings* from portals, bank-owned property and auctions, plus new-build *projects* with their units and developers.
+- **What has sold?** Recorded sales: Greek property transfers declared to the tax authority, and Cypriot Land Registry sales. Aggregated statistics summarise them for an area and period: number of sales, total volume, median price, quartiles and price bands.
+- **What is new since I last looked?** *Alerts* re-run your saved market searches on a schedule and keep the latest matches.
+- **Where is it, and what is there?** Reference geography. In Greece this is the administrative hierarchy (region → regional unit → municipality → municipal unit → neighbourhood). In Cyprus it is the district → village or municipality → quarter hierarchy, plus the cadastral system of sheets, plans, blocks and parcels that the Land Registry uses to identify plots. Location tools add geocoding, nearby points of interest and, for Greece, cadastral (KAEK) parcels, zoning, tax-zone and natural-hazard layers, and a reconstruction-cost estimate.
+- **What else is on record in Greece?** Building permits published on Diavgeia, and the GEMI business register.
 
 ## Base URL
 
@@ -26,7 +29,7 @@ All endpoints are served from:
 https://pandora.ask-wire.com
 ```
 
-Paths starting with `/api/` cover your properties, Greek market data and Greek reference geography. Paths starting with `/core/` cover Cyprus: districts, villages, quarters, the cadastral lookups and Cypriot sales statistics.
+Paths starting with `/api/` cover your properties, valuations and alerts, Greek market data and records, Greek reference geography and the location tools. Paths starting with `/core/` cover Cyprus: districts, villages, quarters, the cadastral lookups, transactions, listings, new developments and Cypriot sales statistics.
 
 ## Authentication
 
@@ -39,18 +42,43 @@ curl "https://pandora.ask-wire.com/api/assets/?page_size=10" \
 
 Ask Wire issues the token for your organisation. It identifies the organisation, so endpoints that return your own data (such as [List your properties](/api-reference/endpoint/assets-list)) only return that organisation's records. Keep the token secret and send it from your server, never from a browser or mobile app.
 
-A missing, malformed or revoked token returns `403`:
+A request without the `Api-Token` header returns `403`:
 
 ```json
 { "detail": "Invalid authorization header" }
 ```
 
+An unknown, revoked or expired token returns `403`:
+
+```json
+{ "detail": "Invalid API token" }
+```
+
+### What a token can see
+
+Each token belongs to a user in your organisation, and that user decides what the token can see:
+
+- **Shared across your organisation**: assets, valuation orders, similarity reports and comparables.
+- **Depends on the user's role**: marketability reports. Admin and Manager users see all of them. Agent users, the default, see only reports they created, reports assigned to them for review, and reports with neither a creator nor an assignee.
+- **Per user**: alerts. A token sees only its own user's alerts.
+- **Depends on your plan**: some datasets need a matching feature on your organisation's plan, for example Greek and Cypriot transactions, building permits, the company register, Cypriot listings and new developments. Some plans also limit the area or the time window you can query. Without access, these endpoints return `403`. Each endpoint page describes what it needs.
+
+### Read-only resources
+
+A token can read valuation orders, marketability reports, similarity reports, comparables and alerts, but not change them. A `POST`, `PUT`, `PATCH` or `DELETE` on them returns `403`:
+
+```json
+{ "detail": "API tokens can only read this resource." }
+```
+
+Your assets accept writes: see [Create a property](/api-reference/endpoint/create), [Update a property](/api-reference/endpoint/update) and [Delete a property](/api-reference/endpoint/delete).
+
 ## Conventions
 
 - **Trailing slashes.** Every path ends with `/` as shown in this reference.
-- **Pagination.** List endpoints under `/api/` return `{ count, next, previous, results }`. `count` is the total across all pages. `next` and `previous` are ready-made URLs, or `null`. Use `page` (1-based) and `page_size` to move through results. Lists under `/core/` return a plain JSON array with no pagination.
-- **IDs and codes.** Records under `/api/` use integer IDs. Cypriot geography under `/core/` uses prefixed string IDs (`dst-` districts, `vlg-` villages, `qrt-` quarters, `pcl-` parcels) and short numeric *codes* that you pass between endpoints as filters.
+- **Pagination.** List endpoints under `/api/` return `{ count, next, previous, results }`. `count` is the total across all pages. `next` and `previous` are ready-made URLs, or `null`. Use `page` (1-based) and `page_size` to move through results. Pages hold 10 results unless you set `page_size`. Under `/core/`, the project, transaction and listing searches paginate the same way. The places and cadastral lookups under `/core/` return a plain JSON array with no pagination. Some list endpoints also accept `page=all`, which turns pagination off and returns every result as a plain array. Each endpoint page says whether it does, and when to avoid it on large datasets.
+- **IDs and codes.** Records under `/api/` and Cypriot projects use integer IDs. Other Cypriot records under `/core/` use prefixed string IDs (`dst-` districts, `vlg-` villages, `qrt-` quarters, `pcl-` parcels, `txn-` transactions, `lis-` listings) and short numeric *codes* that you pass between endpoints as filters.
 - **Names.** Places carry both `name_en` (English transliteration) and `name_gr` (Greek).
 - **Coordinates.** Latitude and longitude are WGS84 decimal degrees. Geometries are GeoJSON, with coordinates in `[longitude, latitude]` order.
 - **Money.** Amounts are in euros.
-- **Errors.** `400` returns field-level validation messages (`{"field": ["message"]}`), `403` means authentication failed, and `404` returns `{"detail": "No … matches the given query."}`.
+- **Errors.** `400` returns field-level validation messages (`{"field": ["message"]}`). `403` means authentication failed, your plan or role doesn't cover the request, or a token tried to change a read-only resource. `404` returns `{"detail": "No … matches the given query."}`, including for records that exist but belong to another organisation. A few endpoints return `{"error": "…"}` instead of `detail`; their pages show the exact bodies.

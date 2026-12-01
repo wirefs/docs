@@ -1,0 +1,311 @@
+---
+title: "Search Cyprus property listings"
+description: "Properties on the Cypriot market (portal adverts, bank-owned property and foreclosure auctions), filtered by place, kind, source, price, time on market, property type, size and zoning."
+openapi: "GET /core/listings/search/"
+---
+
+## Overview
+
+A Cyprus *listing* is a property offered on the market, collected by Ask Wire from the sources that publish it. The `kind` says what sort of offer it is:
+
+- `sale` and `rent`: open-market adverts on property portals (`source` `bazaraki` or `incyprusproperty`, the *aggregators*).
+- `reo` (real estate owned): property that a bank or loan servicer has repossessed and now sells, for example through `remu`, `altamira`, `gogordian`, `astrobank`, `aps`, `themis`, `ares` or `altia`.
+- `foreclosure`: property a lender puts up for auction, for example on the electronic auction platform (`eauction`) or at `physical_auctions`.
+
+These are asking prices, not achieved prices. Each result holds:
+
+- **The offer**: `id`, `kind`, `source`, `price` and `price_psqm` in euros, and `auction_conduct_date` for auctions.
+- **Its life on the market**: `is_live`, `first_seen_at` and `last_seen_at` (when Ask Wire first and last saw it), `timestamp` (the source's posting date, or `first_seen_at` when there is none) and `days_on_market`.
+- **The property**: `asset`, with `kind` (`apartment`, `house`, `plot`, `field`, `office`, `retail`, `warehouse`, `other`), `build_area`, `land_area`, Land Registry `registrations` as `block/number` when known, and the district, village and quarter names. `has_geometry` tells you whether Ask Wire placed the property on a cadastral parcel.
+
+`days_on_market` counts days from when the listing appeared to today, or to `last_seen_at` once it has ended. For `eauction` it counts from the auction's posting date instead, and stops at the auction date. Ask Wire computes it, and `is_live`, when it rebuilds the search data once a day, so both can be a day behind.
+
+Behind the search, Ask Wire joins every property to its cadastral parcel and planning zone. You can't see those in the results, but you can filter on them (`parcel_id`, `zone_classification`, `min_building_ratio`). For Bazaraki adverts, the zone classification comes from the advert itself. A listing whose property spans several parcels still appears once.
+
+There is no single-listing endpoint for API tokens: a search result is the full record.
+
+### Which listings you see
+
+Cypriot market data is licensed by district, and your token carries its user's licence and permissions:
+
+- **Districts.** Your organisation's Cyprus contract covers either every district or a list of districts. Ask Wire can also limit an individual user to some of them. Results include only listings in your districts. Listings with no known district (for example some bank-owned land) are visible only with access to every district.
+- **Out-of-licence requests.** A `district_code` outside your districts returns `403`, rather than an empty list. So does a request from a user left with no districts, or from an organisation without an active Cyprus contract. Organisations that haven't been moved to a contract yet see every district.
+- **Ended listings.** Unless your account may read ended listings, you must send `is_live=true`. Leaving `is_live` out, or sending `is_live=false`, returns `403`.
+- **Kinds.** Each `listing_kind` needs its permission: `foreclosure` the foreclosures permission, `reo` the bank-owned permission, and `sale` or `rent` the portal permission. `listing_source_type=aggregator` also needs the portal permission. If you send neither `listing_kind` nor `listing_source_type`, you need at least one of the three. Send `listing_kind` with the kinds your account may read.
+- **Asking rents.** Bazaraki rental adverts (`kind` `rent`, `source` `bazaraki`) are an add-on of the contract tier. Without it they are left out of the results, with no error.
+
+### How filters match
+
+- Property, place and zoning filters apply to the listing's property. Range filters (`min_…`, `max_…`) are inclusive and skip listings where the field is empty.
+- Comma-separated lists match any of their values. Text matches are exact and case-sensitive.
+- Unknown parameters are ignored, so a misspelt filter returns everything you can see.
+
+### Pagination and order
+
+The response is paginated: `{ count, next, previous, results }`, 10 listings per page by default and at most 300. Send `page=all` to get every match as a plain JSON array; only do that with tight filters. There is no default order, so always send `ordering`, for example `ordering=-first_seen_at`, to get stable pages.
+
+---
+
+## When to use it
+
+- "What's for sale in Aglantzia right now, and at what asking price?" Use `is_live=true`, `listing_kind=sale`, `district_code` and `village_codes`.
+- "Which bank-owned plots are on offer in Limassol under €200,000?" Use `listing_kind=reo`, `asset_kind=plot`, `district_code=5` and `max_price=200000`.
+- "Which foreclosure auctions are coming up?" Use `listing_kind=foreclosure` and `ordering=auction_conduct_date`.
+- "How long do three-bedroom houses stay on the market?" Read `days_on_market`, or filter with `min_days_on_market`.
+- "Is this plot on the market?" Get its `pcl-…` ID from [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration), then filter with `parcel_id`.
+
+Use something else when:
+
+- You want achieved sale prices: [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search) or [Cyprus sales activity](/api-reference/endpoint/cy-sales-activity).
+- You want new-build developments and the developer's prices: [List Cyprus projects](/api-reference/endpoint/cy-projects-list) and [List units of a Cyprus project](/api-reference/endpoint/cy-project-units).
+- You want Greek listings: [List properties](/api-reference/endpoint/get).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+
+---
+
+## Query parameters
+
+All optional, except `is_live=true` when your account can't read ended listings.
+
+### Paging and order
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `page` | integer or `all` | `1`, `2`, … or `all` | Page number (1-based). `all` switches pagination off and returns a plain array. |
+| `page_size` | integer | `1`–`300` | Listings per page. Default `10`. |
+| `ordering` | string | `-first_seen_at`, `price` | Sort fields, comma-separated. Prefix `-` for descending. Use `first_seen_at`, `last_seen_at`, `timestamp`, `price`, `price_psqm`, `days_on_market`, `auction_conduct_date`, `id`, `kind`, `source`, `is_live` or `has_geometry`. Unknown fields are ignored. No default. |
+
+### The offer
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `is_live` | boolean | `true`, `false` | Listings still on the market (`true`) or ended (`false`). See the permission rule above. |
+| `listing_kind` | string list | `sale`, `rent`, `reo`, `foreclosure` | Listing kinds. Other values return `400`. |
+| `listing_source_type` | string | `aggregator`, `for_sale` | `aggregator` = the portals `bazaraki` and `incyprusproperty`. `for_sale` = the banks, servicers and auctions: `physical_auctions`, `altamira`, `aps`, `ares`, `astrobank`, `eauction`, `gogordian`, `remu`, `themis`, `altia`. |
+| `listing_sources` | string list | `eauction`, `astrobank`, `remu`, `altamira`, `gogordian`, `aps`, `themis`, `ares`, `physical_auctions`, `dls_transaction_feed`, `bazaraki`, `incyprusproperty`, `altia` | Only these sources. Other values return `400`. |
+| `source` | string | `remu` | Single source, exact, without validation. |
+| `min_price`, `max_price` | number | euros | Asking price range. |
+| `min_days_on_market`, `max_days_on_market` | integer | days | Time-on-market range. |
+| `sellers` | string list | | Only listings by sellers with exactly these names (the agency, bank or servicer). |
+| `seller_name` | string | | Single exact seller name. |
+| `has_geometry` | boolean | `true`, `false` | Only listings placed on a parcel with a boundary, or only those without. |
+| `id` | string | `lis-…` | One listing. |
+| `price`, `price_psqm`, `days_on_market` | number | | Exact value. |
+
+### Place
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `district_code` | string | `1`–`6` | One district, from [List Cyprus districts](/api-reference/endpoint/cy-districts). A district outside your licence returns `403`. |
+| `village_codes` | string list | `13,21` | Villages or municipalities, from [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages). Village codes repeat across districts, so always send `district_code` too. |
+| `quarter_codes` | string list | `1,4` | Quarters, from [List Cyprus quarters](/api-reference/endpoint/cy-quarters). Send `district_code` and `village_codes` too. |
+| `village_code`, `quarter_code` | string | | Single code, exact. |
+| `district_name_en`, `village_name_en`, `quarter_name_en` | string | `Lefkosia, Aglantzia` | Exact, case-sensitive English name. Codes are more reliable. |
+| `district_name_gr`, `village_name_gr`, `quarter_name_gr` | string | | Exact Greek name. |
+| `parcel_id` | string | `pcl-…` | Only listings of properties on this parcel. Get the ID from [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel) or [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration). |
+| `feature_external_id`, `feature_type` | string | | The parcel's map-feature ID and type, exact. Prefer `parcel_id`. |
+| `latitude`, `longitude` | number | | Exact coordinate match. There is no bounding-box or radius filter. |
+
+### The property
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `asset_kind` | string list | `house`, `apartment`, `field`, `plot`, `office`, `retail`, `warehouse`, `other` | Property types, exact and lower case. |
+| `min_build_area`, `max_build_area` | number | m² | Build area range. |
+| `min_land_area`, `max_land_area` | number | m² | Land area range. |
+| `min_bedrooms`, `max_bedrooms` | integer | | Bedroom range. |
+| `min_construction_year`, `max_construction_year` | integer | `1990` | Construction year range. |
+| `floor` | integer list | `0,1,2` | On one of these floors. |
+| `min_floor_number`, `max_floor_number` | integer | | Floor range. |
+| `has_road_access` | boolean | `true`, `false` | Road access. |
+| `asset_id` | string | `asset-snap-…` | One property snapshot. |
+| `build_area`, `land_area`, `bedrooms`, `construction_year` | number | | Exact value. |
+
+### Zoning
+
+| Parameter | Type | Values/format | Description |
+| --------- | ---- | ------------- | ----------- |
+| `zone_classification` | string list | `residential`, `touristic`, `commercial`, `husbandry`, `industrial`, `agricultural`, `public_uses`, `mixed_uses`, `protection_zone`, `offices`, `other` | Keeps listings whose parcel touches a planning zone of any of these uses. `zone_classifications` is an alias. |
+| `zone_name` | string list | `Κα6` | Planning-zone codes, in Greek. `zone_names` is an alias. |
+| `min_building_ratio` | number | `1.2` | Keeps listings whose parcel has a zone with a building ratio (buildable floor area divided by plot area) of at least this value. |
+| `max_building_ratio` | number | `0.6` | Keeps listings whose parcel has a zone with a building ratio of at most this value. |
+| `building_ratios` | number list | `0.9,1.2` | Keeps listings whose parcel has a zone with exactly one of these ratios. |
+
+<Warning>
+  Some accepted parameters don't work. `min_building_age`, `max_building_age`, `zone_max_building_floors`, `building_type`, `building_num_of_floors` and `registrations` return `500` for any value. `kind` is checked against property types (`house`, `apartment`, …) but compared with the listing kind, so it never matches anything; use `listing_kind` and `asset_kind`.
+</Warning>
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/listings/search/?is_live=true&listing_kind=sale&district_code=1&village_codes=13&asset_kind=apartment&ordering=-first_seen_at&page_size=50" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026 (`is_live=true&listing_kind=sale&district_code=1&village_codes=13&ordering=-first_seen_at&page_size=2`):
+
+```json
+{
+  "count": 359,
+  "next": "http://pandora.ask-wire.com/core/listings/search/?district_code=1&is_live=true&listing_kind=sale&ordering=-first_seen_at&page=2&page_size=2&village_codes=13",
+  "previous": null,
+  "results": [
+    {
+      "id": "lis-CMYRauJtx",
+      "first_seen_at": "2026-11-30T16:33:53.371598Z",
+      "timestamp": "2026-10-03T08:47:23Z",
+      "kind": "sale",
+      "price": "290000.0000",
+      "price_psqm": "1550.8000",
+      "auction_conduct_date": null,
+      "has_geometry": false,
+      "is_live": true,
+      "asset": {
+        "id": "asset-snap-ML8ceB5kt",
+        "kind": "apartment",
+        "land_area": null,
+        "build_area": "187.0000",
+        "registrations": [],
+        "district_name_en": "Lefkosia",
+        "village_name_en": "Lefkosia, Aglantzia",
+        "quarter_name_en": null
+      },
+      "source": "bazaraki",
+      "last_seen_at": "2026-11-30T16:33:53.371598Z",
+      "days_on_market": 0
+    },
+    {
+      "id": "lis-gkNBsMpa4",
+      "first_seen_at": "2026-11-30T16:33:51.825234Z",
+      "timestamp": "2026-09-04T05:51:37Z",
+      "kind": "sale",
+      "price": "555000.0000",
+      "price_psqm": "1563.4000",
+      "auction_conduct_date": null,
+      "has_geometry": false,
+      "is_live": true,
+      "asset": {
+        "id": "asset-snap-h7FW3qihG",
+        "kind": "house",
+        "land_area": null,
+        "build_area": "355.0000",
+        "registrations": [],
+        "district_name_en": "Lefkosia",
+        "village_name_en": "Lefkosia, Aglantzia",
+        "quarter_name_en": null
+      },
+      "source": "bazaraki",
+      "last_seen_at": "2026-11-30T16:33:51.825234Z",
+      "days_on_market": 0
+    }
+  ]
+}
+```
+
+A foreclosure looks like this (`is_live=true&listing_kind=foreclosure&ordering=-first_seen_at&page_size=1`, the one result shown):
+
+```json
+{
+  "id": "lis-QzjQ5giFY",
+  "first_seen_at": "2026-11-03T05:32:03.685152Z",
+  "timestamp": "2026-11-02T08:10:29Z",
+  "kind": "foreclosure",
+  "price": "395000.0000",
+  "price_psqm": null,
+  "auction_conduct_date": "2026-12-18T10:00:00Z",
+  "has_geometry": true,
+  "is_live": true,
+  "asset": {
+    "id": "asset-snap-TiLaLrxix",
+    "kind": "other",
+    "land_area": "540.0000",
+    "build_area": null,
+    "registrations": ["0/10704"],
+    "district_name_en": "Lemesos",
+    "village_name_en": "Amathountas, Ag. Athanasios",
+    "quarter_name_en": "Agios Athanasios"
+  },
+  "source": "eauction",
+  "last_seen_at": "2026-11-03T05:32:03.685152Z",
+  "days_on_market": 28
+}
+```
+
+### Pagination wrapper
+
+| Field      | Type           | Description |
+| ---------- | -------------- | ----------- |
+| `count`    | integer        | Total number of matching listings across all pages. |
+| `next`     | string \| null | URL of the next page, or `null` on the last page. |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | The listings on this page. |
+
+With `page=all` the response is the `results` array alone.
+
+### Listing object
+
+Prices and areas are decimal **strings** (for example `"290000.0000"`). Parse them as numbers.
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | string | Listing ID (`lis-…`). |
+| `kind` | string | `sale`, `rent`, `reo` (bank-owned) or `foreclosure` (auction). |
+| `source` | string | Where Ask Wire collected the listing: `bazaraki`, `incyprusproperty`, `remu`, `altamira`, `gogordian`, `astrobank`, `aps`, `themis`, `ares`, `altia`, `eauction`, `physical_auctions` or `dls_transaction_feed`. |
+| `price` | string \| null | Asking price in euros, as published. For `rent`, the asking rent. |
+| `price_psqm` | string \| null | Asking price per m², in euros. Can be `null` even when an area is known, as in the foreclosure example. |
+| `is_live` | boolean | Whether the listing was still on the market at the last daily rebuild. |
+| `first_seen_at` | datetime \| null | When Ask Wire first collected the listing. |
+| `last_seen_at` | datetime \| null | When Ask Wire last saw it at the source. |
+| `timestamp` | datetime \| null | The source's posting date, or `first_seen_at` when there is none. A posting date earlier than `first_seen_at` means the advert existed before Ask Wire found it. |
+| `days_on_market` | integer \| null | Days on the market as of the last daily rebuild. See the overview for how it's counted. |
+| `auction_conduct_date` | datetime \| null | Date and time of the auction, for auctioned property. |
+| `has_geometry` | boolean | Whether Ask Wire placed the property on a cadastral parcel with a boundary. |
+| `asset` | object | The property. See [Asset object](#asset-object). |
+
+### Asset object
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `id` | string | Asset snapshot ID (`asset-snap-…`): the property as the listing describes it. |
+| `kind` | string \| null | `house`, `apartment`, `field`, `plot`, `office`, `retail`, `warehouse` or `other`. |
+| `build_area` | string \| null | Build area, in m². |
+| `land_area` | string \| null | Land area, in m². |
+| `registrations` | string array | Land Registry registrations as `block/number`. Empty when unknown, as in the portal adverts above. Use the parts with [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration). |
+| `district_name_en`, `village_name_en`, `quarter_name_en` | string \| null | English names of the district, village or municipality, and quarter. `null` when Ask Wire couldn't place the property. |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400` | A filter value is invalid. | `{"listing_kind": ["Select a valid choice. auction is not one of the available choices."]}` |
+| `403` | The token is missing, invalid or revoked. | `{"detail": "Invalid API token"}` |
+| `403` | A listing permission rule failed: no `is_live=true` without the ended-listings permission, or a kind or source type your account can't read. | `{"detail": "You do not have permission to perform this action."}` |
+| `403` | `district_code` is outside your licence, you have no licensed districts, or your organisation has no active Cyprus contract. | `{"error": "Access context could not be resolved for this request."}` |
+| `404` | `page` is past the last page. | `{"detail": "Invalid page."}` |
+| `500` | You used one of the broken parameters listed above. | HTML error page |
+
+---
+
+## Related endpoints
+
+- [Search Cyprus property transactions](/api-reference/endpoint/cy-transactions-search): achieved prices for comparison.
+- [Cyprus sales activity](/api-reference/endpoint/cy-sales-activity): market statistics for an area.
+- [List Cyprus projects](/api-reference/endpoint/cy-projects-list): new-build supply and developer prices.
+- [List Cyprus districts](/api-reference/endpoint/cy-districts), [List Cyprus villages and municipalities](/api-reference/endpoint/cy-villages) and [List Cyprus quarters](/api-reference/endpoint/cy-quarters): codes for the place filters.
+- [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel) and [Find a parcel by registration](/api-reference/endpoint/cy-find-by-registration): parcel IDs for `parcel_id`.

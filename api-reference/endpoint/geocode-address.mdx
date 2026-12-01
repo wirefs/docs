@@ -1,0 +1,141 @@
+---
+title: "Geocode an address"
+description: "Turn a free-text address into coordinates and a standardised address, optionally with the Greek cadastral parcel code (KAEK) at that point."
+openapi: "GET /api/geocoding/geocode/"
+---
+
+## Overview
+
+Converts a free-text address into a single point on the map. Ask Wire forwards the address to the Google Maps Geocoding API and returns its best match. When you ask for it, Ask Wire also looks up the Greek cadastral parcel that contains the point and returns its *KAEK*.
+
+Each response holds:
+
+- **Where it is**: `latitude` and `longitude` in WGS84 decimal degrees.
+- **How precise it is**: `location_type`, Google's precision grade for the match (for example `ROOFTOP` for an exact building).
+- **The address as Google understands it**: `formatted_address`, a standardised version of what you sent.
+- **The parcel**, only when you send `kaek=true`: `kaek`, the cadastral code of the parcel at that point, or `null` when no Greek parcel covers it.
+
+### What a KAEK is
+
+A *KAEK* (Κωδικός Αριθμός Εθνικού Κτηματολογίου) is the code the Hellenic Cadastre gives each land parcel in Greece. It is a 12-digit string, for example `050095844013`, and it identifies the same plot across Greek public records. Keep it as a string: it can start with `0`. Ask Wire uses it to link a location to:
+
+- the parcel's outline and area, through [Search a parcel by KAEK](/api-reference/endpoint/kaek-search);
+- building permits issued for that parcel, through the `kaek` filter of [List Greek building permits](/api-reference/endpoint/building-permits-list);
+- the cadastre's own record of the parcel (main use, area, perimeter), through the `parcel` layer of [Get GIS layer data for a point](/api-reference/endpoint/gis-layers).
+
+Your assets do not store a KAEK. When you create an asset with an address but no coordinates, Ask Wire geocodes the address with this same geocoder (see [Create a property](/api-reference/endpoint/create)). To find an asset's KAEK, pass its `latitude` and `longitude` to [Get map layer data for a point](/api-reference/endpoint/layer-properties) with `layer=parcels`.
+
+### Scope and cost
+
+The result doesn't depend on your organisation: every caller gets the same answer for the same address. Google is used without a country restriction, so addresses anywhere in the world resolve. KAEKs only exist in Greece. Each call reaches paid external services and Ask Wire doesn't cache the result, so store coordinates once you have them instead of geocoding the same address again.
+
+---
+
+## When to use it
+
+- "Where exactly is *Ermou 15, Athens*?" Get coordinates to place a property on a map.
+- "What is the KAEK of this address?" Send `kaek=true`.
+- "Is this address precise enough to value?" Check `location_type`: only `ROOFTOP` pins a building.
+- Prepare a location for the coordinate-based endpoints: [Locate a coordinate](/api-reference/endpoint/locate), [Get map layer data for a point](/api-reference/endpoint/layer-properties), [Get GIS layer data for a point](/api-reference/endpoint/gis-layers) and [List nearby points of interest](/api-reference/endpoint/points-of-interest).
+
+Use something else when:
+
+- You already have coordinates and want the KAEK: [Get map layer data for a point](/api-reference/endpoint/layer-properties) with `layer=parcels` skips the paid geocoding call.
+- You have a KAEK and want its location or outline: [Search a parcel by KAEK](/api-reference/endpoint/kaek-search).
+- You want the region, municipality and neighbourhood for coordinates: [Locate a coordinate](/api-reference/endpoint/locate).
+- The property is in Cyprus and you know its Land Registry details: [Find a parcel by sheet, plan and number](/api-reference/endpoint/cy-find-by-parcel).
+
+---
+
+## Headers
+
+| Header      | Type   | Required | Description                                 |
+| ----------- | ------ | -------- | ------------------------------------------- |
+| `Api-Token` | string | Yes      | API token used to authenticate the request. |
+
+---
+
+## Query parameters
+
+| Parameter | Type    | Required | Values/format | Description |
+| --------- | ------- | -------- | ------------- | ----------- |
+| `address` | string  | Yes      | Up to 255 characters | The address to geocode, in Greek or English. Ask Wire trims surrounding spaces and escapes any HTML before sending it to Google. A blank value returns `400`. URL-encode it. |
+| `kaek`    | boolean | No       | `true` or `false` (also `1`/`0`, `yes`/`no`). Default `false` | Also look up the KAEK of the parcel at the geocoded point. Adds the `kaek` field to the response. |
+
+Only the first Google match is returned. If an address is ambiguous, add the postcode, municipality or `Greece` to steer the match.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/geocoding/geocode/?address=Ermou%2015%2C%20Athina%20105%2063&kaek=true" \
+  -H "Api-Token: YOUR_API_TOKEN"
+```
+
+---
+
+## Response
+
+Verified against a live response on 1 December 2026:
+
+```json
+{
+  "latitude": 37.9758324,
+  "longitude": 23.7318556,
+  "location_type": "ROOFTOP",
+  "formatted_address": "Ermou 15, Athina 105 63, Greece",
+  "kaek": "050095844013"
+}
+```
+
+An address outside Greece still geocodes, but its `kaek` is `null`. This one was verified the same day:
+
+```json
+{
+  "latitude": 35.1686458,
+  "longitude": 33.3591836,
+  "location_type": "RANGE_INTERPOLATED",
+  "formatted_address": "Λεωφ. Αρχιεπισκόπου Μακαρίου Γ' 10, Nicosia, Lefkosia 1065, Cyprus",
+  "kaek": null
+}
+```
+
+### Geocoding result object
+
+| Field               | Type           | Description |
+| ------------------- | -------------- | ----------- |
+| `latitude`          | number         | Latitude of the match, WGS84 decimal degrees. |
+| `longitude`         | number         | Longitude of the match, WGS84 decimal degrees. |
+| `location_type`     | string         | Google's precision grade. `ROOFTOP`: an exact building. `RANGE_INTERPOLATED`: estimated between two numbered points on a street. `GEOMETRIC_CENTER`: the centre of a street or area. `APPROXIMATE`: a rough location such as a town or postcode. |
+| `formatted_address` | string         | Google's standardised address for the match. The language can differ from your input (a Cypriot address can come back in Greek). |
+| `kaek`              | string \| null | Only present when you send `kaek=true`. The 12-digit KAEK of the Greek cadastral parcel containing the point, or `null` when no parcel covers it (for example outside Greece or at sea). |
+
+---
+
+## Errors
+
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400`  | `address` is missing. | `{"address": ["This field is required."]}` |
+| `400`  | `address` is empty or only spaces. | `{"address": ["This field may not be blank."]}` |
+| `400`  | `address` is longer than 255 characters. | `{"address": ["Ensure this field has no more than 255 characters."]}` |
+| `400`  | `kaek` is not a boolean. | `{"kaek": ["Must be a valid boolean."]}` |
+| `403`  | The `Api-Token` header is missing. | `{"detail": "Invalid authorization header"}` |
+| `403`  | The token is unknown, revoked or expired. | `{"detail": "Invalid API token"}` |
+| `500`  | Google found no match for the address. | `{"error": "Request failed: Geocoding failed with status: ZERO_RESULTS"}` |
+| `500`  | Google or the parcel lookup failed for another reason. | `{"error": "Request failed: …"}` with the upstream reason. |
+
+An address Google can't find returns `500`, not `404`. Treat `ZERO_RESULTS` in the message as "no match" and rephrase the address rather than retrying it unchanged.
+
+---
+
+## Related endpoints
+
+- [Search a parcel by KAEK](/api-reference/endpoint/kaek-search): outline and area of the parcel behind a KAEK.
+- [Get map layer data for a point](/api-reference/endpoint/layer-properties): KAEK, zoning, seismic, flood and wildfire data for coordinates.
+- [Get GIS layer data for a point](/api-reference/endpoint/gis-layers): objective zone values, cadastral parcel record and crime statistics for coordinates.
+- [List nearby points of interest](/api-reference/endpoint/points-of-interest): schools, transport and shops around the point.
+- [Locate a coordinate](/api-reference/endpoint/locate): the administrative divisions containing the point.
+- [List Greek building permits](/api-reference/endpoint/building-permits-list): filter permits by `kaek`.
+- [Estimate reconstruction cost](/api-reference/endpoint/reconstruction-cost): rebuild cost from the postcode in `formatted_address`.
