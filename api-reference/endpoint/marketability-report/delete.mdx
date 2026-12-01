@@ -1,29 +1,47 @@
 ---
 title: "Delete a marketability report"
-description: "Discard a marketability report."
+description: "Soft-deletes a marketability report with its similarity report and task."
 openapi: "DELETE /api/marketability-report/{id}/"
 ---
 
 ## Overview
 
-Deletes a marketability report and its valuation. The asset itself is kept, so you can [create a new report](/api-reference/endpoint/marketability-report/create) for it later.
+Deletes a marketability report. This is a soft delete: the server sets `deleted` to `true` on the report, its similarity report and its task, and adds a `report_discarded` entry to the task log. You can't restore a deleted report through the API.
 
-Requires `Authorization: Bearer <token>`. See [Authentication](/api-reference/endpoint/authentication).
+After the delete:
+
+- the report and its task return `404` and no longer appear in lists,
+- the report's `status` is unchanged; it isn't set to `discarded`,
+- the comparables and static data stay readable by ID through [List comparables](/api-reference/endpoint/comps-list) and [Get marketability report static data](/api-reference/endpoint/marketability-report/static),
+- the asset itself isn't deleted. Creating a report for it again creates a new report and uses a new credit.
+
+<Note>
+  This endpoint wasn't called live while writing this page. The behaviour is documented from the server code.
+</Note>
 
 ---
 
 ## Path parameters
 
-| Parameter | Type    | Required | Description              |
-| --------- | ------- | -------- | ------------------------ |
-| `id`      | integer | Yes      | Marketability report ID. |
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Report ID.  |
+
+---
+
+## Example request
+
+```bash
+curl -X DELETE "https://pandora.ask-wire.com/api/marketability-report/10544/" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
 
 ---
 
 ## Response
 
-| Status | Meaning                                       |
-| ------ | --------------------------------------------- |
-| `204`  | Report deleted. No response body.             |
-| `403`  | The report belongs to another organisation.   |
-| `404`  | Report not found.                             |
+| Status | When |
+| --- | --- |
+| `204 No Content` | Deleted. The response has no body. |
+| `403 Forbidden` | Missing or invalid token: `{"detail": "Invalid token"}`. |
+| `404 Not Found` | The report doesn't exist, was already deleted, or isn't visible to you: `{"detail": "No MarketabilityReport matches the given query."}`. |

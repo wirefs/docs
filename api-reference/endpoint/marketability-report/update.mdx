@@ -1,76 +1,163 @@
 ---
 title: "Update a marketability report"
-description: "Edit a report's descriptions, scores and section progress."
+description: "Edits a report's texts, section switches and scores, selects points of interest, or translates texts."
 openapi: "PATCH /api/marketability-report/{id}/"
 ---
 
 ## Overview
 
-Updates the editable parts of a marketability report. Only the fields below can be changed; sending any other field returns a `400`.
+Partially updates a marketability report. You can only change the fields listed below. Every update adds a `report_updated` entry with the old and new values to the [task's log](/api-reference/endpoint/marketability-report/task-get).
 
-Requires `Authorization: Bearer <token>`. See [Authentication](/api-reference/endpoint/authentication).
+To change property details such as area or address, update the asset instead. To change the valuation, update the [comparables](/api-reference/endpoint/comp-update).
+
+<Note>
+  This endpoint wasn't called live while writing this page. The request and response are documented from the server code.
+</Note>
 
 ---
 
 ## Path parameters
 
-| Parameter | Type    | Required | Description              |
-| --------- | ------- | -------- | ------------------------ |
-| `id`      | integer | Yes      | Marketability report ID. |
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Report ID.  |
 
 ---
 
-## Body (application/json)
+## Request body
 
-| Field                      | Type    | Description                                                                 |
-| -------------------------- | ------- | --------------------------------------------------------------------------- |
-| `property_description`     | object  | `{ "en": "...", "el": "..." }`. HTML is sanitised.                          |
-| `neighborhood_description` | object  | `{ "en": "...", "el": "..." }`. HTML is sanitised.                          |
-| `nearest_pois_description` | object  | `{ "en": "...", "el": "..." }`. HTML is sanitised.                          |
-| `report_section_status`    | object  | Section name → `true`/`false`, to mark sections as done.                    |
-| `pricing_hotness_score`    | integer | Market demand score.                                                        |
-| `pricing_liquidity_score`  | number  | Liquidity score.                                                            |
-| `point_of_interest_ids`    | array   | IDs from `points_of_interest` to mark as selected. Must be sent on its own. |
-| `translate`                | object  | Machine-translate text fields. See below.                                   |
+Send JSON with any of these fields. Any other key returns `400`.
 
-### Section names
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `property_description` | object | No | `{"en": "...", "el": "..."}`. Replaces the stored object. |
+| `nearest_pois_description` | object | No | `{"en": "...", "el": "..."}`. Replaces the stored object. |
+| `neighborhood_description` | object | No | `{"en": "...", "el": "..."}`. Replaces the stored object. |
+| `report_section_status` | object | No | Section switches, such as `{"opinion_of_rent": false}`. The keys you send are merged into the current values. |
+| `pricing_hotness_score` | integer | No | Overrides the hotness score. |
+| `pricing_liquidity_score` | number | No | Overrides the liquidity score. |
+| `point_of_interest_ids` | array of integers | No | POIs to mark as selected. All other POIs of the report are deselected. Must be the only field in the request. |
+| `translate` | object | No | `{"fields": [...], "languages": [...]}`. Machine-translates stored text. See below. |
 
-`executive_summary`, `economy_overview`, `real_estate_market_overview`, `country_analysis`, `regional_analysis`, `municipal_analysis`, `neighbourhood_analysis`, `local_market_dynamics`, `adjacent_area_comparison`, `market_dynamics`, `property`, `local_amenities`, `property_description`, `urban_planning_and_zoning`, `opinion_of_value`, `market_liquidity_assessment`, `opinion_of_rent`.
+### Text fields
 
-### Translation
+The description objects replace what's stored, so send both `en` and `el`. If you send only `en`, the stored `el` text is removed. Keys other than `en` and `el` are dropped.
 
-`translate` fills in other languages of a description from its existing text.
+The server cleans the text with [bleach](https://bleach.readthedocs.io/) defaults. HTML tags outside its default allowed set are escaped, not kept. That set includes `<b>`, `<strong>`, `<em>`, `<i>`, `<ul>`, `<ol>`, `<li>`, `<a>` and `<blockquote>`, but not `<p>` or `<br>`.
 
-| Field       | Type  | Description                                                     |
-| ----------- | ----- | --------------------------------------------------------------- |
-| `fields`    | array | `property_description` and/or `nearest_pois_description`.       |
-| `languages` | array | Target languages: `en` and/or `el`.                             |
+### `point_of_interest_ids`
+
+Selecting POIs regenerates `nearest_pois_description` with AI in English and Greek. The new text replaces the current one, including any manual edits. Get POI IDs from `points_of_interest[].id` on [Get a marketability report](/api-reference/endpoint/marketability-report/get).
+
+### `translate`
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `fields` | array | `property_description` and/or `nearest_pois_description`. |
+| `languages` | array | One target language: `["en"]` or `["el"]`. The text is translated from the other language and stored in the target key. |
+
+Translation uses DeepL. If you send both languages, nothing is translated and no error is returned. Empty fields are skipped.
 
 ---
 
-## Examples
+## Example request
 
-```json
-{
-  "property_description": { "en": "<p>Bright third-floor apartment.</p>" },
-  "report_section_status": { "property_description": true }
-}
-```
-
-```json
-{
-  "translate": { "fields": ["property_description"], "languages": ["el"] }
-}
+```bash
+curl -X PATCH "https://pandora.ask-wire.com/api/marketability-report/10544/" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"pricing_hotness_score": 3, "report_section_status": {"economy_overview": false}}'
 ```
 
 ---
 
 ## Response
 
-Returns `200 OK` with the updated report. Unlike [Get a marketability report](/api-reference/endpoint/marketability-report/get), `asset` is the asset ID, not the full object.
+| Status | When |
+| --- | --- |
+| `200 OK` | Updated. |
+| `400 Bad Request` | Invalid body. Examples: `{"non_field_errors": ["Fields {'status'} cannot be updated."]}`, `{"non_field_errors": ["Only point_of_interest_ids can be updated."]}` when you combine `point_of_interest_ids` with other fields, `{"translate": ["Language fr is not supported."]}`. |
+| `403 Forbidden` | Missing or invalid token: `{"detail": "Invalid token"}`. |
+| `404 Not Found` | The report doesn't exist, was deleted, or isn't visible to you. |
 
-| Status | Meaning                                                   |
-| ------ | --------------------------------------------------------- |
-| `400`  | Validation error, or a field that can't be updated.       |
-| `403`  | The report belongs to another organisation.               |
-| `404`  | Report not found.                                         |
+The body is the updated report, with the same fields as [Get a marketability report](/api-reference/endpoint/marketability-report/get#response-fields), except that `asset` is the asset ID.
+
+Example built from the response schema, not from a live call. Trimmed to a selection of fields, like the [list example](/api-reference/endpoint/marketability-report/list):
+
+```json
+{
+  "id": 10544,
+  "similarity_report": {
+    "id": 16158,
+    "kind": "sale",
+    "status": "completed",
+    "price_range": [504567.927576, 616694.133704],
+    "price_sqm_range": [1745.909784, 2133.889736],
+    "adjusted_price": 560631.03064,
+    "adjusted_price_sqm": "1939.8998",
+    "adjusted_rental_price": "2707.1182",
+    "adjusted_rental_yield": "0.0579",
+    "sale_confidence_score": 0.87,
+    "rent_confidence_score": 0.71,
+    "run_configuration": {
+      "radius": 2
+    },
+    "comparables": []
+  },
+  "points_of_interest": [
+    {
+      "name": {
+        "en": "Yperagora Spyros",
+        "el": "Υπεραγορά Σπύρος"
+      },
+      "distance": "0.87",
+      "latitude": 34.95105059999999,
+      "longitude": 33.5795872,
+      "place_type": "supermarket",
+      "selected": true,
+      "id": 147682
+    }
+  ],
+  "ref_asset_id": "DOCS-TEST-001",
+  "status": "draft",
+  "version": "",
+  "property_address": "Docs Test Street 1, 7103 Aradippou, Cyprus",
+  "property_type": "House",
+  "property_build_area": "289.00",
+  "property_land_area": "1428.00",
+  "pricing_liquidity_score": "4.39",
+  "pricing_hotness_score": 3,
+  "marketability_report_static_id": 12203,
+  "marketability_report_task_id": 10482,
+  "region": {
+    "id": 2137,
+    "name_en": "Larnaka",
+    "name_gr": "Λάρνακα"
+  },
+  "municipality": {
+    "id": 2432,
+    "name_en": "Aradippou, Aradippou",
+    "name_gr": "Αραδίππου, Αραδίππου"
+  },
+  "municipal_unit": {
+    "id": 2613,
+    "name_en": "Agios Fanourios",
+    "name_gr": "Άγιος Φανούριος"
+  },
+  "report_section_status": {
+    "executive_summary": true,
+    "economy_overview": false,
+    "real_estate_market_overview": true
+  },
+  "owner": "Example Client",
+  "deleted": false,
+  "notes": null,
+  "created_at": "2026-12-01T08:46:56.313999Z",
+  "modified_at": "2026-12-01T09:15:00.000000Z",
+  "created_by": "00000000-0000-0000-0000-000000000001",
+  "client_id": "cln-xxxxxxxxx",
+  "latitude": 34.95,
+  "longitude": 33.59,
+  "asset": 2036472
+}
+```

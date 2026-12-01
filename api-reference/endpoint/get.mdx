@@ -1,231 +1,357 @@
 ---
 title: "List properties"
-description: "Returns a paginated list of public, live properties — listings and foreclosures."
+description: "Returns a paginated list of public, live properties: listings and foreclosures."
 openapi: "GET /api/properties/"
 ---
 
 ## Overview
 
-The properties endpoint returns all public, live property records from the Ask Wire database. Results include both listings and foreclosures by default. Use `polymorphic_type` to restrict to one type.
+This endpoint returns public, live property records from the Ask Wire database, newest first (by `id`). Results include both listings and foreclosures. Use `polymorphic_type` to restrict them to one type.
 
-All responses are paginated. The default page size is `100`, with a maximum of `300`.
+All responses are paginated. The default page size is `100` and the maximum is `300`.
+
+<Note>
+  Authenticate with `Authorization: Bearer YOUR_TOKEN` or with an API token in
+  the `Api-Token` header. When you send an `Api-Token` header, only that token
+  is checked.
+</Note>
 
 ---
 
 ## Query parameters
 
+All filters are optional and combine with AND. Unknown parameters are ignored. Text filters are exact, case-sensitive matches.
+
 ### Pagination
 
-| Parameter   | Type    | Default | Description                         |
-| ----------- | ------- | ------- | ----------------------------------- |
-| `page`      | integer | `1`     | Page number within the result set.  |
-| `page_size` | integer | `100`   | Results per page. Maximum is `300`. |
+| Parameter   | Type    | Default | Description                                                                                       |
+| ----------- | ------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `page`      | integer | `1`     | Page number. A page past the end returns `404`.                                                   |
+| `page_size` | integer | `100`   | Results per page. Values above `300` are capped at `300`. `0` or a negative value falls back to `100`. |
 
 ---
 
 ### Property type
 
-| Parameter          | Type   | Values                         | Description                                                               |
-| ------------------ | ------ | ------------------------------ | ------------------------------------------------------------------------- |
-| `polymorphic_type` | string | `listing`, `foreclosure`       | Restrict results to a single property type.                               |
-| `listing_type`     | string | `sale`, `rent`, `sold`         | Filter by listing type.                                                   |
-| `listing_types`    | array  | `sale`, `rent`, `sold`, `null` | Filter by multiple listing types. Comma-separated.                        |
-| `property_type`    | array  | string                         | Filter by property category (e.g. `apartment`, `house`). Comma-separated. |
+| Parameter          | Type   | Values                   | Description                                                                         |
+| ------------------ | ------ | ------------------------ | ----------------------------------------------------------------------------------- |
+| `polymorphic_type` | string | `listing`, `foreclosure` | Restrict results to one type.                                                       |
+| `listing_type`     | string | `sale`, `rent`, `sold`   | Exact listing type.                                                                 |
+| `listing_types`    | array  | `sale`, `rent`, `sold`   | Several listing types, comma-separated (`sale,rent`).                               |
+| `property_type`    | array  | string                   | Property types, comma-separated. Case-sensitive: use `Apartment`, not `apartment`. |
 
 ---
 
 ### Identifiers
 
-| Parameter            | Type    | Description                                                |
-| -------------------- | ------- | ---------------------------------------------------------- |
-| `ids`                | array   | Filter by specific property IDs. Comma-separated integers. |
-| `reference_id`       | string  | Filter by the source system's reference ID.                |
-| `seller`             | integer | Filter by seller ID.                                       |
-| `master_property_id` | integer | Filter duplicates by their master property ID.             |
-| `polymorphic_ctype`  | integer | Internal content type ID.                                  |
+| Parameter            | Type    | Description                                                              |
+| -------------------- | ------- | ------------------------------------------------------------------------ |
+| `ids`                | array   | Property IDs, comma-separated.                                           |
+| `reference_id`       | string  | Exact source reference, for example `intrum:PG-1663`.                    |
+| `seller`             | integer | One seller ID. An unknown ID returns `400`.                              |
+| `master_property_id` | integer | Duplicates that belong to this master record.                            |
+| `polymorphic_ctype`  | integer | Internal content-type ID (`242` listing, `241` foreclosure in testing). |
 
 ---
 
 ### Price
 
-| Parameter       | Type   | Description                   |
-| --------------- | ------ | ----------------------------- |
-| `price`         | number | Exact price match.            |
-| `price_min`     | number | Minimum price.                |
-| `price_max`     | number | Maximum price.                |
-| `price_per_sqm` | number | Exact price per square meter. |
+| Parameter       | Type   | Description                  |
+| --------------- | ------ | ---------------------------- |
+| `price`         | number | Exact price.                 |
+| `price_min`     | number | Minimum price (inclusive).   |
+| `price_max`     | number | Maximum price (inclusive).   |
+| `price_per_sqm` | number | Exact price per m².          |
 
 ---
 
-### Size & area
+### Size and area
 
-| Parameter                | Type   | Description                    |
-| ------------------------ | ------ | ------------------------------ |
-| `build_area`             | number | Exact build area in sqm.       |
-| `build_area_min`         | number | Minimum build area.            |
-| `build_area_max`         | number | Maximum build area.            |
-| `land_area`              | number | Exact land area in sqm.        |
-| `land_area_min`          | number | Minimum land area.             |
-| `land_area_max`          | number | Maximum land area.             |
-| `covered_veranda_area`   | float  | Covered veranda area in sqm.   |
-| `uncovered_veranda_area` | float  | Uncovered veranda area in sqm. |
+| Parameter                | Type   | Description                          |
+| ------------------------ | ------ | ------------------------------------ |
+| `build_area`             | number | Exact build area in m².              |
+| `build_area_min`         | number | Minimum build area (inclusive).      |
+| `build_area_max`         | number | Maximum build area (inclusive).      |
+| `land_area`              | number | Exact land area in m².               |
+| `land_area_min`          | number | Minimum land area (inclusive).       |
+| `land_area_max`          | number | Maximum land area (inclusive).       |
+| `covered_veranda_area`   | number | Exact covered veranda area in m².    |
+| `uncovered_veranda_area` | number | Exact uncovered veranda area in m².  |
 
 ---
 
-### Rooms & layout
+### Rooms and layout
 
-| Parameter              | Type    | Description                   |
-| ---------------------- | ------- | ----------------------------- |
-| `number_of_bedrooms`   | integer | Exact number of bedrooms.     |
-| `bedrooms_min`         | integer | Minimum number of bedrooms.   |
-| `bedrooms_max`         | integer | Maximum number of bedrooms.   |
-| `number_of_bathrooms`  | integer | Number of bathrooms.          |
-| `floor_number`         | integer | Floor the property is on.     |
-| `building_floor_count` | integer | Total floors in the building. |
+| Parameter              | Type    | Description                              |
+| ---------------------- | ------- | ---------------------------------------- |
+| `number_of_bedrooms`   | integer | Exact number of bedrooms.                |
+| `bedrooms_min`         | integer | Minimum bedrooms (inclusive).            |
+| `bedrooms_max`         | integer | Maximum bedrooms (inclusive).            |
+| `number_of_bathrooms`  | integer | Exact number of bathrooms.               |
+| `floor_number`         | integer | Exact floor.                             |
+| `building_floor_count` | integer | Exact number of floors in the building.  |
 
 ---
 
 ### Building details
 
-| Parameter               | Type    | Values                                                        | Description                                 |
-| ----------------------- | ------- | ------------------------------------------------------------- | ------------------------------------------- |
-| `construction_year`     | integer |                                                               | Exact construction year.                    |
-| `construction_year_min` | integer |                                                               | Minimum construction year.                  |
-| `construction_year_max` | integer |                                                               | Maximum construction year.                  |
-| `renovated`             | boolean | `true`, `false`                                               | Whether the property has been renovated.    |
-| `renovation_year`       | integer |                                                               | Year of renovation.                         |
-| `energy_class`          | string  | `A`, `B`, `C`, `D`, `E`, `F`, `G`, `Exempt`, `Under issuance` | Energy performance certificate rating.      |
-| `heating_type`          | string  |                                                               | Type of heating system.                     |
-| `view`                  | string  |                                                               | View type (e.g. `sea`, `city`, `mountain`). |
-| `garage`                | boolean | `true`, `false`                                               | Has a garage.                               |
-| `garden`                | boolean | `true`, `false`                                               | Has a garden.                               |
-| `swimming_pool`         | boolean | `true`, `false`                                               | Has a swimming pool.                        |
+| Parameter               | Type    | Values                                                        | Description                                  |
+| ----------------------- | ------- | ------------------------------------------------------------- | -------------------------------------------- |
+| `construction_year`     | integer |                                                               | Exact construction year.                     |
+| `construction_year_min` | integer |                                                               | Earliest construction year (inclusive).      |
+| `construction_year_max` | integer |                                                               | Latest construction year (inclusive).        |
+| `renovated`             | boolean | `true`, `false`                                               | Renovated or not.                            |
+| `renovation_year`       | integer |                                                               | Exact renovation year.                       |
+| `energy_class`          | string  | `A`, `B`, `C`, `D`, `E`, `F`, `G`, `Exempt`, `Under issuance` | Exact energy class.                          |
+| `heating_type`          | string  |                                                               | Exact match on the source's heating text.    |
+| `view`                  | string  |                                                               | Exact match on the source's view text.       |
+| `garage`                | boolean | `true`, `false`                                               | Has a garage.                                |
+| `garden`                | boolean | `true`, `false`                                               | Has a garden.                                |
+| `swimming_pool`         | boolean | `true`, `false`                                               | Has a swimming pool.                         |
 
 ---
 
 ### Geographic filters
 
-#### Administrative boundaries
+#### Administrative areas
 
-Use these to filter by region in the Ask Wire geographic hierarchy (region → regional unit → municipality → municipal unit → neighborhood).
+Filter by IDs from the Ask Wire hierarchy: region (3) → regional unit (4) → municipality (5) → municipal unit (6) → neighbourhood.
 
-| Parameter        | Type   | Description                                   |
-| ---------------- | ------ | --------------------------------------------- |
-| `region`         | array  | Comma-separated region IDs (level 3).         |
-| `regional_unit`  | array  | Comma-separated regional unit IDs (level 4).  |
-| `municipality`   | array  | Comma-separated municipality IDs (level 5).   |
-| `municipal_unit` | array  | Comma-separated municipal unit IDs (level 6). |
-| `neighborhood`   | array  | Comma-separated neighborhood IDs.             |
-| `country`        | string | Country name (e.g. `greece`).                 |
-| `address`        | string | Filter by address string.                     |
+| Parameter        | Type   | Description                                          |
+| ---------------- | ------ | ---------------------------------------------------- |
+| `region`         | array  | Region IDs, comma-separated.                         |
+| `regional_unit`  | array  | Regional unit IDs, comma-separated.                  |
+| `municipality`   | array  | Municipality IDs, comma-separated.                   |
+| `municipal_unit` | array  | Municipal unit IDs, comma-separated.                 |
+| `neighborhood`   | array  | Neighbourhood IDs, comma-separated.                  |
+| `country`        | string | Lowercase country: `greece` or `cyprus`.             |
+| `address`        | string | Exact match on the address text.                     |
 
-#### Radius search
+#### Spatial filters
 
-Search properties within a circular area. All three parameters are required together.
+Use at most one of the three spatial filters per request: radius, polygon or WKT. Combining them returns `400`.
 
-| Parameter   | Type   | Description                  |
-| ----------- | ------ | ---------------------------- |
-| `lat`       | number | Latitude of center point.    |
-| `lng`       | number | Longitude of center point.   |
-| `radius_km` | number | Search radius in kilometers. |
+**Radius search.** Send all three parameters together.
 
-#### Bounding box
+| Parameter   | Type   | Description                   |
+| ----------- | ------ | ----------------------------- |
+| `lat`       | number | Latitude of the centre.       |
+| `lng`       | number | Longitude of the centre.      |
+| `radius_km` | number | Radius in kilometres.         |
 
-Filter by exact coordinate ranges.
+**Polygon.** A closed polygon as comma-separated `lng lat` pairs, at least 4 pairs, first pair equal to the last.
 
-| Parameter       | Type   | Description        |
-| --------------- | ------ | ------------------ |
-| `latitude`      | number | Exact latitude.    |
-| `latitude_min`  | number | Minimum latitude.  |
-| `latitude_max`  | number | Maximum latitude.  |
-| `longitude`     | number | Exact longitude.   |
-| `longitude_min` | number | Minimum longitude. |
-| `longitude_max` | number | Maximum longitude. |
+| Parameter | Type   | Description                                                       |
+| --------- | ------ | ----------------------------------------------------------------- |
+| `polygon` | string | For example `23.7 37.9,23.8 37.9,23.8 38.0,23.7 37.9`.            |
+| `wkt`     | string | WKT geometry in WGS 84, for example `POLYGON((23.7 37.9, ...))`. |
 
-#### Polygon / WKT
+**Coordinate ranges.** These are ordinary filters and can be combined with a spatial filter.
 
-For complex shape queries, pass a geometry directly.
-
-| Parameter | Type   | Description                                                          |
-| --------- | ------ | -------------------------------------------------------------------- |
-| `polygon` | string | Comma-separated `lng lat` pairs forming a closed polygon.            |
-| `wkt`     | string | WKT geometry string. Example: `POLYGON((23.7 37.9, 23.8 37.9, ...))` |
+| Parameter       | Type   | Description                       |
+| --------------- | ------ | --------------------------------- |
+| `latitude`      | number | Exact latitude.                   |
+| `latitude_min`  | number | Minimum latitude (inclusive).     |
+| `latitude_max`  | number | Maximum latitude (inclusive).     |
+| `longitude`     | number | Exact longitude.                  |
+| `longitude_min` | number | Minimum longitude (inclusive).    |
+| `longitude_max` | number | Maximum longitude (inclusive).    |
 
 ---
 
 ### Source
 
-| Parameter      | Type   | Description                                |
-| -------------- | ------ | ------------------------------------------ |
-| `source`       | string | Source platform (e.g. `spitogatos`, `xe`). |
-| `source_type`  | string | Source category (e.g. `broker`, `owner`).  |
-| `source_types` | array  | Multiple source types. Comma-separated.    |
+| Parameter      | Type   | Description                                                                |
+| -------------- | ------ | -------------------------------------------------------------------------- |
+| `source`       | string | Exact source identifier, for example `intrum` or `eauction_greece`.        |
+| `source_type`  | string | Exact source type, for example `open_market`, `reo` or `foreclosure`.      |
+| `source_types` | array  | Several source types, comma-separated.                                     |
+| `url`          | string | Exact source URL.                                                          |
+| `description`  | string | Exact match on the description text.                                       |
 
 ---
 
-### Status & data quality flags
+### Status and data quality flags
 
-These boolean flags let you filter based on the property's processing state and data quality.
+| Parameter                    | Type    | Description                                                         |
+| ---------------------------- | ------- | ------------------------------------------------------------------- |
+| `is_live`                    | boolean | Results are always live, so `false` returns nothing.                |
+| `is_public`                  | boolean | Results are always public, so `false` returns nothing.              |
+| `is_modified`                | boolean | Manually or AI updated.                                             |
+| `is_manually_updated`        | boolean | Manually updated.                                                   |
+| `is_ai_updated`              | boolean | Empty fields were filled in by AI.                                  |
+| `is_ai_processed`            | boolean | Processed by AI.                                                    |
+| `is_ai_mismatched`           | boolean | AI found values that disagree with the source.                      |
+| `comparable`                 | boolean | Marked as usable as a comparable.                                   |
+| `outlier`                    | boolean | Flagged as a statistical outlier.                                   |
+| `is_duplicated`              | boolean | Part of a duplicate group.                                          |
+| `is_master_property`         | boolean | Master records are never returned, so `true` returns nothing.       |
+| `is_leader`                  | boolean | Leader of its duplicate group.                                      |
+| `is_deduplication_processed` | boolean | Deduplication has run.                                              |
 
-| Parameter                    | Type    | Description                                                 |
-| ---------------------------- | ------- | ----------------------------------------------------------- |
-| `is_live`                    | boolean | Property is currently active on its source platform.        |
-| `is_public`                  | boolean | Property is publicly visible.                               |
-| `is_modified`                | boolean | Property data has been modified since first ingestion.      |
-| `is_manually_updated`        | boolean | A human has manually updated this property's data.          |
-| `is_ai_updated`              | boolean | AI has updated this property's data.                        |
-| `is_ai_processed`            | boolean | Property has been processed by the AI pipeline.             |
-| `is_ai_mismatched`           | boolean | AI found a discrepancy in this property's data.             |
-| `comparable`                 | boolean | Property is suitable for use as a comparable in valuations. |
-| `outlier`                    | boolean | Property is flagged as a statistical outlier.               |
-| `is_duplicated`              | boolean | Property is a duplicate of another record.                  |
-| `is_master_property`         | boolean | Property is the canonical record in a duplicate group.      |
-| `is_leader`                  | boolean | Property is the current active leader in a duplicate group. |
-| `is_deduplication_processed` | boolean | Deduplication has been run on this property.                |
+Boolean filters accept `true` or `false`. Other values, including `1` and `0`, are silently ignored, so the filter has no effect.
 
 ---
 
 ### Tags
 
-| Parameter | Type  | Description                           |
-| --------- | ----- | ------------------------------------- |
-| `tags`    | array | Comma-separated tag IDs to filter by. |
+| Parameter | Type  | Description                                                                                         |
+| --------- | ----- | --------------------------------------------------------------------------------------------------- |
+| `tags`    | array | Tag IDs. Repeat the parameter (`tags=1&tags=2`). Comma-separated values and unknown IDs return `400`. |
 
 ---
 
-### Dates
-
-All date filters accept ISO 8601 datetime strings (e.g. `2025-01-01`).
+### Timestamps
 
 | Parameter       | Description                                  |
 | --------------- | -------------------------------------------- |
-| `created_at`    | When the record was created in the database. |
+| `created_at`    | When the record was created.                 |
 | `modified_at`   | When the record was last modified.           |
-| `first_seen_at` | When the property was first observed live.   |
-| `last_seen_at`  | When the property was last observed live.    |
-| `delisted_at`   | When the property was taken off market.      |
+| `first_seen_at` | When the property was first seen live.       |
+| `last_seen_at`  | When the property was last seen live.        |
+| `delisted_at`   | When the property was taken off the market.  |
+
+<Warning>
+  Timestamp filters are exact matches, not ranges. `created_at=2026-12-01`
+  matches only records created at exactly `2026-12-01T00:00:00Z`, so it
+  usually returns nothing.
+</Warning>
 
 ---
 
 ## Example requests
 
-**List sale apartments in Athens:**
+**Two-bedroom-plus sale listings built since 1990, within 1 km of central Athens:**
 
 ```bash
-curl -X GET "https://pandora.ask-wire.com/api/properties/?polymorphic_type=listing&listing_type=sale&property_type=apartment&municipality=1" \
+curl -X GET "https://pandora.ask-wire.com/api/properties/?polymorphic_type=listing&listing_type=sale&lat=37.9838&lng=23.7275&radius_km=1&bedrooms_min=2&construction_year_min=1990&page_size=2" \
   -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
-**Radius search around a coordinate:**
+**Apartments in the municipality of Athens (ID `112`), using an API token:**
 
 ```bash
-curl -X GET "https://pandora.ask-wire.com/api/properties/?lat=37.9838&lng=23.7275&radius_km=5" \
-  -H "Authorization: Bearer YOUR_TOKEN"
+curl -X GET "https://pandora.ask-wire.com/api/properties/?property_type=Apartment&municipality=112" \
+  -H "Api-Token: YOUR_API_TOKEN"
 ```
 
-**Only comparable, non-outlier properties with 3 bedrooms:**
+**Comparable, non-outlier properties with 3 bedrooms:**
 
 ```bash
 curl -X GET "https://pandora.ask-wire.com/api/properties/?comparable=true&outlier=false&number_of_bedrooms=3" \
   -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status | Description                                                                                       |
+| ------ | ------------------------------------------------------------------------------------------------- |
+| `200`  | Paginated properties.                                                                             |
+| `400`  | Invalid filter value, incomplete radius search, or more than one spatial filter.                  |
+| `403`  | Missing or invalid credentials. The API returns `403`, not `401`.                                 |
+| `404`  | `page` is past the last page: `{"detail": "Invalid page."}`.                                      |
+| `500`  | An ID-list filter (`ids`, `region`, `municipality` and so on) contains a non-integer value.       |
+
+### Response fields
+
+| Field      | Type           | Description                                                    |
+| ---------- | -------------- | -------------------------------------------------------------- |
+| `count`    | integer        | Total number of matching properties.                           |
+| `next`     | string \| null | URL of the next page, or `null` on the last page.              |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page.         |
+| `results`  | array          | Property objects. See [Retrieve a property](/api-reference/endpoint/get-by-id#response-fields) for every field. |
+
+Decimal fields such as `price`, `latitude` and `build_area` are returned as strings (for example `"170000.0000"`). The `next` and `previous` URLs use `http://`; switch them to `https://` before you follow them.
+
+### Example response
+
+The example below is the response to the first request above, trimmed to one result and with the description shortened.
+
+```json
+{
+  "count": 188,
+  "next": "http://pandora.ask-wire.com/api/properties/?bedrooms_min=2&construction_year_min=1990&lat=37.9838&listing_type=sale&lng=23.7275&page=2&page_size=2&polymorphic_type=listing&radius_km=1",
+  "previous": null,
+  "results": [
+    {
+      "id": 1307769,
+      "municipality": { "id": 112, "name_en": "Athens", "name_gr": "Αθηναίων" },
+      "municipal_unit": { "id": 1016, "name_en": "Athens", "name_gr": "Αθηναίων" },
+      "seller": { "id": 22348, "display_name": "Intercasa" },
+      "images": [],
+      "created_at": "2026-11-14T18:04:34.825241Z",
+      "modified_at": "2026-11-24T18:07:53.382175Z",
+      "polymorphic_type": "listing",
+      "country": "greece",
+      "listing_type": "sale",
+      "source_type": "open_market",
+      "source": "intercasa",
+      "price": "170000.0000",
+      "url": "https://www.plot.gr/view/58359967-diamerisma-70-tm-pros-pwlisi-kentro-athinas-kolwnos-kolokynthoys-stathmos-larisis",
+      "reference_id": "intercasa:rjQvNB5deQXP",
+      "description": "Property Code: 6878 - Apartment FOR SALE  in Kolonos - Kolokinthous Stathmos Larisis for € 170.000 . This 70.00 sq. m. furnished Apartment  is on the 2 nd floor…",
+      "address": "Kolonos - kolokinthous, Athens - center, 10438, Greece",
+      "latitude": "37.987728",
+      "longitude": "23.719819",
+      "coordinates": "SRID=4326;POINT (23.719818999999998 37.987728)",
+      "build_area": "70.00",
+      "land_area": null,
+      "uncovered_veranda_area": null,
+      "covered_veranda_area": null,
+      "price_per_sqm": "2428.0000",
+      "building_floor_count": null,
+      "construction_year": 2000,
+      "renovated": null,
+      "renovation_year": null,
+      "floor_number": 2,
+      "garage": null,
+      "garden": null,
+      "heating_type": "Autonomous heating system",
+      "number_of_bedrooms": 2,
+      "number_of_bathrooms": 1,
+      "property_type": "Apartment",
+      "swimming_pool": null,
+      "view": null,
+      "energy_class": "C",
+      "is_live": true,
+      "is_modified": false,
+      "is_public": true,
+      "is_manually_updated": false,
+      "is_ai_updated": false,
+      "is_ai_processed": true,
+      "is_ai_mismatched": false,
+      "outlier": false,
+      "comparable": null,
+      "last_seen_at": null,
+      "first_seen_at": "2026-11-14T00:00:00Z",
+      "delisted_at": null,
+      "is_duplicated": true,
+      "master_property_id": 1282285,
+      "is_deduplication_processed": true,
+      "is_master_property": false,
+      "is_leader": true,
+      "polymorphic_ctype": 242,
+      "regional_unit": 87,
+      "region": 13,
+      "neighborhood": 1507,
+      "tags": []
+    }
+  ]
+}
+```
+
+### Error examples
+
+```json
+{ "energy_class": ["Select a valid choice. Z is not one of the available choices."] }
+```
+
+```json
+{ "detail": "lat, lng, and radius_km must all be provided together." }
+```
+
+```json
+{ "detail": "Only one spatial filter may be used per request. Choose one of: wkt, lat/lng/radius_km, or polygon." }
 ```

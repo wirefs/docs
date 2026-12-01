@@ -27,6 +27,15 @@
             "expanded": true
           },
           {
+            "group": "Properties & Listings",
+            "pages": [
+              "api-reference/endpoint/get",
+              "api-reference/endpoint/get-by-id",
+              "api-reference/endpoint/get-by-reference-id"
+            ],
+            "expanded": true
+          },
+          {
             "group": "Assets",
             "pages": [
               "api-reference/endpoint/assets/list",
@@ -41,15 +50,39 @@
             "expanded": true
           },
           {
-            "group": "Marketability report",
+            "group": "Marketability reports",
             "pages": [
+              "api-reference/endpoint/marketability-report/overview",
               "api-reference/endpoint/marketability-report/list",
               "api-reference/endpoint/marketability-report/create",
               "api-reference/endpoint/marketability-report/get",
               "api-reference/endpoint/marketability-report/update",
               "api-reference/endpoint/marketability-report/delete",
               "api-reference/endpoint/marketability-report/process",
-              "api-reference/endpoint/marketability-report/export"
+              "api-reference/endpoint/marketability-report/export",
+              "api-reference/endpoint/marketability-report/static",
+              "api-reference/endpoint/marketability-report/tasks-list",
+              "api-reference/endpoint/marketability-report/task-get",
+              "api-reference/endpoint/marketability-report/task-update"
+            ],
+            "expanded": true
+          },
+          {
+            "group": "Comparables",
+            "pages": [
+              "api-reference/endpoint/comps-list",
+              "api-reference/endpoint/comp-get",
+              "api-reference/endpoint/comp-update"
+            ],
+            "expanded": true
+          },
+          {
+            "group": "Similarity reports",
+            "pages": [
+              "api-reference/endpoint/similarity-reports-list",
+              "api-reference/endpoint/similarity-report-create",
+              "api-reference/endpoint/similarity-report-get",
+              "api-reference/endpoint/similarity-report-update"
             ],
             "expanded": true
           },

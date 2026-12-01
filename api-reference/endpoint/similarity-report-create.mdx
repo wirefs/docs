@@ -1,0 +1,339 @@
+---
+title: "Create a similarity report"
+description: "Creates a similarity report for one asset and calculates it in the same request."
+openapi: "POST /api/similarity-report/"
+---
+
+## Overview
+
+Creates a similarity report for an asset and runs the valuation before it responds. The response is the full report, the same shape as [Get a similarity report](/api-reference/endpoint/similarity-report-get#response-fields).
+
+Identify the asset in one of three ways. Send **exactly one** of them:
+
+- `asset_id`: the ID of an asset in your organisation.
+- `reference_id`: the `reference_id` of an asset in your organisation.
+- `asset_data`: the asset's details. If your organisation already has an asset with the same `reference_id`, that asset is updated with these details. Otherwise a new asset is created.
+
+If the asset already has a report and `force_recreate` is `false`, no new report is created. The existing report is recalculated and returned with `200 OK`.
+
+<Warning>
+  There's no endpoint to delete a similarity report. Each call that returns
+  `201` leaves a permanent report in your organisation, and `asset_data` can
+  create or change an asset. With `force_recreate: true`, the previous report
+  is kept but unlinked from its marketability report.
+</Warning>
+
+---
+
+## Request body
+
+| Field            | Type    | Required    | Description                                                                                                  |
+| ---------------- | ------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
+| `asset_id`       | integer | One of three | ID of an existing asset in your organisation.                                                                |
+| `reference_id`   | string  | One of three | `reference_id` of an existing asset in your organisation. Max 255 characters.                                |
+| `asset_data`     | object  | One of three | Asset details. See [Asset data](#asset-data).                                                                |
+| `radius`         | number  | No          | Search radius for comparables, in km. From `0.5` to `20`. Can't be combined with `polygon`.                   |
+| `polygon`        | array   | No          | Search area as `[longitude, latitude]` pairs. At least 4 pairs, and the first and last pair must match.       |
+| `force_recreate` | boolean | No          | Create a new report even if the asset already has one. Defaults to `false`.                                 |
+
+`radius` and `polygon` apply only when a new report is created. When the endpoint returns an existing report, they're ignored and the report keeps its stored search area.
+
+Without `radius` or `polygon`, the default radius depends on the asset. Greece uses a per-municipality setting, Cyprus uses a per-property-type setting, and the fallback is 2 km.
+
+### Asset data
+
+`address`, `property_type`, `latitude` and `longitude` are required inside `asset_data`. `latitude` and `longitude` accept `null`, but you must send them. Your organisation's `client_id` is always applied, whatever you send.
+
+| Field                                         | Type            | Description                                                                                       |
+| --------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------- |
+| `address`                                     | string          | Full address. Required.                                                                           |
+| `property_type`                               | string          | Required. One of `Apartment`, `House`, `Field`, `Plot`, `Warehouse`, `Shop`, `Office`, `Storage`, `Retail`, `Right to Build`, `Parking space`, `Other`. |
+| `latitude`, `longitude`                       | number \| null  | Coordinates. Required keys.                                                                       |
+| `reference_id`                                | string \| null  | Your reference for the asset. Used to find and update an existing asset.                          |
+| `ref_asset_id`                                | string \| null  | Alias of `reference_id`. If you send both, they must match.                                       |
+| `listing_type`                                | string \| null  | `rent`, `sale` or `sold`.                                                                          |
+| `build_area`, `basement_area`, `land_area`    | number \| null  | Areas in m².                                                                                      |
+| `covered_veranda_area`, `uncovered_veranda_area` | number \| null | Veranda areas in m².                                                                            |
+| `construction_year`, `renovation_year`        | integer \| null | Years.                                                                                            |
+| `renovated`                                   | boolean \| null | Whether the property was renovated.                                                               |
+| `floor_number`, `building_floor_count`        | integer \| null | Floor of the property and floors in the building.                                                 |
+| `number_of_bedrooms`, `number_of_bathrooms`   | integer \| null | Room counts.                                                                                      |
+| `parking_space`, `storage_space`              | integer \| null | Number of parking and storage spaces.                                                             |
+| `swimming_pool`, `road_access`                | boolean \| null | Features.                                                                                         |
+| `condition`, `energy_class`, `view`, `heating_type`, `property_usage`, `right_of_ownership`, `seller` | string \| null | Free text. |
+| `notes`                                       | string \| null  | Rich text. Must be valid, safe HTML.                                                              |
+| `registration_number`, `registration_block`   | string \| null  | Cadastral registration details.                                                                   |
+| `registration_codes`                          | string[]        | Registration codes. Defaults to `[]`.                                                             |
+
+<Warning>
+  Always include `reference_id` (or `ref_asset_id`) in `asset_data`. From the
+  code, a request without one looks for an asset in your organisation whose
+  `reference_id` is empty. If there's exactly one, it's overwritten with your
+  `asset_data`. If there are several, the request fails with `500`.
+</Warning>
+
+<Note>
+  For assets in Greece, the calculation needs some fields. An `Apartment` needs
+  `build_area`, `construction_year` and `floor_number`. A `House` needs
+  `build_area` and `construction_year`. Only `Apartment`, `House`, `Plot` and
+  `Field` are calculated. Otherwise the report is still created, but the
+  calculation is skipped and the report keeps `status: "pending"`.
+</Note>
+
+<Note>
+  The generated OpenAPI schema for this endpoint is wrong. It lists `asset_id`,
+  `reference_id` and `force_recreate` as required strings. In the code,
+  `asset_id` is an integer, all three identifiers are optional but exactly one
+  must be sent, and `force_recreate` defaults to `false`. It also omits
+  `radius` and `polygon`. This page follows the code.
+</Note>
+
+---
+
+## Example requests
+
+Create a report for an existing asset with a 1.5 km search radius:
+
+```bash
+curl -X POST "https://pandora.ask-wire.com/api/similarity-report/" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"asset_id": 2000001, "radius": 1.5}'
+```
+
+Create the asset and its report in one call:
+
+```bash
+curl -X POST "https://pandora.ask-wire.com/api/similarity-report/" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "asset_data": {
+      "reference_id": "DOCS-TEST-001",
+      "address": "Docs Test Street 1, Athens, Greece",
+      "property_type": "Apartment",
+      "latitude": 37.9838,
+      "longitude": 23.7275,
+      "build_area": 85,
+      "construction_year": 2004,
+      "floor_number": 2
+    },
+    "radius": 1.5
+  }'
+```
+
+---
+
+## Response
+
+| Status            | Description                                                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `201 Created`     | A new report was created and calculated.                                                                                             |
+| `200 OK`          | The asset already had a report and `force_recreate` was `false`. The existing report was recalculated and returned.                  |
+| `400 Bad Request` | Validation failed. See the error bodies below.                                                                                       |
+| `403 Forbidden`   | Missing or invalid token (`{"detail": "Invalid authorization header"}`), or your subscription doesn't cover the asset's country (`{"error": "Access context could not be resolved for this request."}`). |
+| `404 Not Found`   | No asset matches `asset_id` or `reference_id` in your organisation: `{"error": "No asset found or created."}`.                       |
+
+Validation error bodies (from the code):
+
+| Cause                                     | Body                                                                                                  |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| No identifier sent                        | `{"asset_identification_error": ["One of 'asset_id', 'reference_id', or 'asset_data' must be provided."]}` |
+| More than one identifier sent             | `{"asset_identification_error": ["Only one of 'asset_id', 'reference_id', or 'asset_data' can be provided. You provided: asset_id, reference_id."]}` |
+| Both `radius` and `polygon` sent          | `{"detail": ["Cannot specify both 'radius' and 'polygon'."]}`                                          |
+| Open polygon                              | `{"polygon": ["Polygon must be closed: first and last pair must match."]}`                            |
+| `radius` outside `0.5`–`20`               | `{"radius": ["Ensure this value is less than or equal to 20.0."]}`                                    |
+
+### Example response
+
+<Note>
+  Example built from the response schema. This endpoint wasn't called live,
+  because a report can't be deleted afterwards. The body has the same shape as
+  a live [Get a similarity report](/api-reference/endpoint/similarity-report-get)
+  response, with `statistics` shortened.
+</Note>
+
+```json
+{
+  "id": 16200,
+  "comparables": [],
+  "adjacent_municipalities_pricing": [],
+  "adjusted_price": "560631.0306",
+  "adjusted_price_sqm": "1939.8998",
+  "rental_adjusted_price_sqm": "9.3672",
+  "adjusted_rental_price": "2707.1182",
+  "adjusted_rental_yield": "0.0579",
+  "average_similarity": "0.88",
+  "sale_confidence_score": 0.87,
+  "rent_confidence_score": 0.71,
+  "price_range": [
+    504567.927576,
+    616694.133704
+  ],
+  "price_sqm_range": [
+    1745.909784,
+    2133.889736
+  ],
+  "run_configuration": {
+    "radius": 2
+  },
+  "rental_price_range": [
+    2436.4063791000003,
+    2977.8300189000006
+  ],
+  "rental_price_sqm_range": [
+    8.4304719,
+    10.303910100000001
+  ],
+  "rental_yield_range": [
+    4.74,
+    7.08
+  ],
+  "statistics": {
+    "sale_stats": {
+      "total": {
+        "Listings": "Aggregate Totals",
+        "Total_Comps": 315,
+        "greater_than_90": 2,
+        "from_80_to_90": 16,
+        "from_70_to_80": 40,
+        "from_60_to_70": 141,
+        "from_50_to_60": 116,
+        "less_than_50": 0
+      },
+      "transaction": {
+        "Listings": "Transaction",
+        "Total_Comps": 30,
+        "greater_than_90": 1,
+        "from_80_to_90": 2,
+        "from_70_to_80": 2,
+        "from_60_to_70": 12,
+        "from_50_to_60": 13,
+        "less_than_50": 0
+      }
+    },
+    "rent_stats": {
+      "total": {
+        "Listings": "Aggregate Totals",
+        "Total_Comps": 106,
+        "greater_than_90": 0,
+        "from_80_to_90": 4,
+        "from_70_to_80": 13,
+        "from_60_to_70": 46,
+        "from_50_to_60": 43,
+        "less_than_50": 0
+      }
+    }
+  },
+  "sale_selected_comparables_count": 10,
+  "sale_visualised_comparables_count": 10,
+  "rent_selected_comparables_count": 10,
+  "rent_visualised_comparables_count": 10,
+  "initial_sale_comparables_count": 10,
+  "initial_sale_visualised_comparables_count": 10,
+  "initial_rent_comparables_count": 10,
+  "initial_rent_visualised_comparables_count": 10,
+  "initial_price_sqm_range": [
+    1745.909784,
+    2133.889736
+  ],
+  "initial_price_range": [
+    504567.927576,
+    616694.133704
+  ],
+  "initial_adjusted_price": 560631.03064,
+  "initial_adjusted_rental_price": 2707.118199,
+  "initial_adjusted_rental_yield": 0.05794438162103798,
+  "initial_average_similarity": 0.8782500000000001,
+  "initial_rent_confidence_score": 0.71,
+  "initial_sale_confidence_score": 0.87,
+  "initial_rental_price_sqm_range": [
+    8.4304719,
+    10.303910100000001
+  ],
+  "initial_rental_price_range": [
+    2436.4063791000003,
+    2977.8300189000006
+  ],
+  "initial_location_weight": 0.35,
+  "initial_date_weight": 0.25,
+  "initial_build_area_weight": 0.25,
+  "initial_land_area_weight": 0.0,
+  "initial_construction_year_weight": 0.15,
+  "initial_floor_number_weight": 0.0,
+  "initial_rental_yield_range": [
+    4.74,
+    7.08
+  ],
+  "listing_kinds": [
+    "transactions",
+    "open_market"
+  ],
+  "sale_listing_kinds": [
+    "transactions"
+  ],
+  "rent_listing_kinds": [
+    "open_market"
+  ],
+  "percentage_ranges": [
+    "above_90",
+    "eighty_to_ninety",
+    "seventy_to_eighty",
+    "sixty_to_seventy",
+    "fifty_to_sixty",
+    "below_50"
+  ],
+  "sale_percentage_ranges": [
+    "above_90",
+    "eighty_to_ninety",
+    "seventy_to_eighty",
+    "sixty_to_seventy",
+    "fifty_to_sixty",
+    "below_50"
+  ],
+  "rent_percentage_ranges": [
+    "above_90",
+    "eighty_to_ninety",
+    "seventy_to_eighty",
+    "sixty_to_seventy",
+    "fifty_to_sixty",
+    "below_50"
+  ],
+  "deleted": false,
+  "created_at": "2026-12-01T09:00:00.000000Z",
+  "modified_at": "2026-12-01T09:00:04.000000Z",
+  "owner": null,
+  "client_id": "cln-EXAMPLE01",
+  "kind": "sale",
+  "version": "1.0",
+  "status": "completed",
+  "property_address": "Docs Test Street 1, 7100 Aradippou, Cyprus",
+  "latitude": 34.952,
+  "longitude": 33.589,
+  "property_type": "House",
+  "property_build_area": 289.0,
+  "property_land_area": 1428.0,
+  "property_construction_year": 2007,
+  "property_floor_number": 0,
+  "property_building_floor_count": 2,
+  "objective_value": 0.0,
+  "renovation_year": 2019,
+  "location_weight": 0.35,
+  "date_weight": 0.25,
+  "build_area_weight": 0.25,
+  "construction_year_weight": 0.15,
+  "floor_number_weight": 0.0,
+  "land_area_weight": 0.0,
+  "building_floor_count_weight": 0.0,
+  "road_access_weight": 0.0,
+  "zone_weight": 0.0,
+  "road_access": false,
+  "asset": 2000001,
+  "marketability_report": null,
+  "region": 2137,
+  "regional_unit": null,
+  "municipality": 2432,
+  "municipal_unit": 2613,
+  "neighborhood": null
+}
+```

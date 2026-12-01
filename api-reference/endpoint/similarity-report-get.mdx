@@ -1,0 +1,333 @@
+---
+title: "Get a similarity report"
+description: "Returns one of your organisation's similarity reports by ID."
+openapi: "GET /api/similarity-report/{id}/"
+---
+
+## Overview
+
+Returns a single similarity report, including the valuation results, the comparable statistics and the weights used.
+
+You can only fetch reports that belong to your organisation. A report from another organisation returns `404`, the same as an ID that doesn't exist.
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Required | Description           |
+| --------- | ------- | -------- | --------------------- |
+| `id`      | integer | Yes      | Similarity report ID. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/similarity-report/16158/" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status          | Description                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------- |
+| `200 OK`        | The report.                                                                                    |
+| `403 Forbidden` | Missing or invalid token: `{"detail": "Invalid authorization header"}`.                         |
+| `404 Not Found` | No report with this ID in your organisation: `{"detail": "No SimilarityReport matches the given query."}`. Verified live. |
+
+### Response fields
+
+#### Valuation
+
+| Field                       | Type                 | Description                                                                 |
+| --------------------------- | -------------------- | --------------------------------------------------------------------------- |
+| `adjusted_price`            | string (decimal)     | Estimated sale price in euros.                                              |
+| `adjusted_price_sqm`        | string (decimal)     | Estimated sale price per m².                                                |
+| `price_range`               | number[2]            | Sale price range `[low, high]`.                                             |
+| `price_sqm_range`           | number[2]            | Sale price per m² range `[low, high]`.                                      |
+| `adjusted_rental_price`     | string (decimal)     | Estimated monthly rent in euros.                                            |
+| `rental_adjusted_price_sqm` | string (decimal)     | Estimated monthly rent per m².                                              |
+| `rental_price_range`        | number[2]            | Monthly rent range `[low, high]`.                                           |
+| `rental_price_sqm_range`    | number[2]            | Monthly rent per m² range `[low, high]`.                                    |
+| `adjusted_rental_yield`     | string (decimal)     | Gross rental yield as a **fraction**: `"0.0579"` means 5.79%.               |
+| `rental_yield_range`        | number[2]            | Rental yield range in **percent**: `[4.74, 7.08]`.                          |
+| `average_similarity`        | string (decimal)     | Average similarity of the selected sale comparables, from `0` to `1`.        |
+| `sale_confidence_score`     | number               | Confidence in the sale estimate, from `0` to `1`.                           |
+| `rent_confidence_score`     | number               | Confidence in the rent estimate, from `0` to `1`.                           |
+
+<Note>
+  `adjusted_rental_yield` and `rental_yield_range` use different units. Multiply
+  `adjusted_rental_yield` by 100 before you compare it with the range.
+</Note>
+
+#### Comparables
+
+| Field                                    | Type    | Description                                                                                     |
+| ---------------------------------------- | ------- | ----------------------------------------------------------------------------------------------- |
+| `comparables`                            | array   | Always an empty array. The comparables themselves aren't returned by this endpoint.              |
+| `statistics`                             | object  | Comparable counts by kind and category. See [Statistics](#statistics).                          |
+| `sale_selected_comparables_count`        | integer | Sale comparables used in the estimate (up to 10).                                               |
+| `sale_visualised_comparables_count`      | integer | Sale comparables shown on the map.                                                              |
+| `rent_selected_comparables_count`        | integer | Rent comparables used in the estimate (up to 10).                                               |
+| `rent_visualised_comparables_count`      | integer | Rent comparables shown on the map.                                                              |
+| `sale_listing_kinds`                     | string[] | Listing kinds kept in the sale comparables pool.                                               |
+| `rent_listing_kinds`                     | string[] | Listing kinds kept in the rent comparables pool.                                               |
+| `listing_kinds`                          | string[] | Union of the two lists above. Kept for backwards compatibility.                                |
+| `sale_percentage_ranges`                 | string[] | Similarity bands kept in the sale pool.                                                        |
+| `rent_percentage_ranges`                 | string[] | Similarity bands kept in the rent pool.                                                        |
+| `percentage_ranges`                      | string[] | Union of the two lists above. Kept for backwards compatibility.                                |
+| `adjacent_municipalities_pricing`        | array   | Average price per m² in neighbouring municipalities: objects with `id`, `municipality`, `avg_price_sqm`, `similarity_report`, `created_at`, `modified_at`. Often empty. |
+| `run_configuration`                      | object  | Search area for comparables: `{"radius": <km>}` or `{"polygon": [[lon, lat], ...]}`.            |
+
+Listing kinds are `sale`, `reo`, `foreclosure`, `sold_foreclosure`, `rent`, `transactions` and `open_market`. Similarity bands are `above_90`, `eighty_to_ninety`, `seventy_to_eighty`, `sixty_to_seventy`, `fifty_to_sixty` and `below_50`.
+
+#### Weights
+
+Each comparable's similarity is a weighted score. The weights below sum to 1.
+
+| Field                          | Type   | Description                                                 |
+| ------------------------------ | ------ | ----------------------------------------------------------- |
+| `location_weight`              | number | Weight for distance from the subject property.             |
+| `date_weight`                  | number | Weight for listing or transaction date.                    |
+| `build_area_weight`            | number | Weight for built area.                                     |
+| `construction_year_weight`     | number | Weight for construction year.                              |
+| `floor_number_weight`          | number | Weight for floor.                                          |
+| `land_area_weight`             | number | Weight for land area.                                      |
+| `road_access_weight`           | number | Weight for road access.                                    |
+| `zone_weight`                  | number | Weight for planning zone.                                  |
+| `building_floor_count_weight`  | number | Weight for building floor count. You can't change it through the API. |
+
+#### Initial values
+
+The `initial_*` fields record the values from the first calculation, before any [update](/api-reference/endpoint/similarity-report-update). Compare them with the current fields to see the effect of your changes. They cover the comparable counts, price and rent ranges, adjusted values, average similarity, confidence scores and the six main weights.
+
+#### Subject property and metadata
+
+| Field                                                                         | Type             | Description                                                             |
+| ----------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------- |
+| `id`                                                                          | integer          | Report ID.                                                              |
+| `asset`                                                                       | integer          | ID of the asset the report values.                                      |
+| `status`                                                                      | string           | `pending` until the calculation finishes, then `completed`.             |
+| `kind`                                                                        | string \| null   | Listing type of the asset when the report was created: `sale`, `rent` or `sold`. |
+| `version`                                                                     | string           | Report version, currently `"1.0"`.                                      |
+| `client_id`                                                                   | string \| null   | Organisation the report belongs to.                                     |
+| `owner`                                                                       | string \| null   | Owner reference, if set.                                                |
+| `marketability_report`                                                        | integer \| null  | Linked marketability report, if any.                                    |
+| `property_address`, `latitude`, `longitude`                                   | string, number   | Location of the subject property.                                       |
+| `property_type`                                                               | string           | For example `Apartment`, `House` or `Plot`.                             |
+| `property_build_area`, `property_land_area`                                   | number \| null   | Areas in m².                                                            |
+| `property_construction_year`, `renovation_year`                               | integer \| null  | Years.                                                                  |
+| `property_floor_number`, `property_building_floor_count`                      | integer \| null  | Floor and number of floors in the building.                             |
+| `road_access`                                                                 | boolean          | Whether the property has road access.                                   |
+| `region`, `regional_unit`, `municipality`, `municipal_unit`, `neighborhood`   | integer \| null  | Administrative division IDs.                                            |
+| `objective_value`                                                             | number           | Objective value of the property. Defaults to `0`.                       |
+| `deleted`                                                                     | boolean          | Always `false` in this response.                                        |
+| `created_at`, `modified_at`                                                   | string           | ISO 8601 timestamps.                                                    |
+
+#### Statistics
+
+`statistics.sale_stats` and `statistics.rent_stats` hold one object per listing category found in the comparables pool: `total`, `open_market`, `reo`, `foreclosure`, `sold_foreclosure` and `transaction`. Categories without comparables are omitted. Each category object has:
+
+| Field             | Type    | Description                                    |
+| ----------------- | ------- | ---------------------------------------------- |
+| `Listings`        | string  | Category label, for example `Aggregate Totals`. |
+| `Total_Comps`     | integer | Comparables in the category.                   |
+| `greater_than_90` | integer | Comparables with similarity above 90%.         |
+| `from_80_to_90`   | integer | Comparables with 80–90% similarity.            |
+| `from_70_to_80`   | integer | Comparables with 70–80% similarity.            |
+| `from_60_to_70`   | integer | Comparables with 60–70% similarity.            |
+| `from_50_to_60`   | integer | Comparables with 50–60% similarity.            |
+| `less_than_50`    | integer | Comparables with similarity below 50%.         |
+
+`statistics` can also contain `radius`, `total_properties`, `total_houses`, `total_apartments`, `total_residential_properties` and `total_comparables`. They're omitted when the report didn't compute them, as in the example below.
+
+### Example response
+
+Live response. `statistics` is shortened, and the address, coordinates, `client_id`, `asset` and `marketability_report` are replaced with placeholders.
+
+```json
+{
+  "id": 16158,
+  "comparables": [],
+  "adjacent_municipalities_pricing": [],
+  "adjusted_price": "560631.0306",
+  "adjusted_price_sqm": "1939.8998",
+  "rental_adjusted_price_sqm": "9.3672",
+  "adjusted_rental_price": "2707.1182",
+  "adjusted_rental_yield": "0.0579",
+  "average_similarity": "0.88",
+  "sale_confidence_score": 0.87,
+  "rent_confidence_score": 0.71,
+  "price_range": [
+    504567.927576,
+    616694.133704
+  ],
+  "price_sqm_range": [
+    1745.909784,
+    2133.889736
+  ],
+  "run_configuration": {
+    "radius": 2
+  },
+  "rental_price_range": [
+    2436.4063791000003,
+    2977.8300189000006
+  ],
+  "rental_price_sqm_range": [
+    8.4304719,
+    10.303910100000001
+  ],
+  "rental_yield_range": [
+    4.74,
+    7.08
+  ],
+  "statistics": {
+    "sale_stats": {
+      "total": {
+        "Listings": "Aggregate Totals",
+        "Total_Comps": 315,
+        "greater_than_90": 2,
+        "from_80_to_90": 16,
+        "from_70_to_80": 40,
+        "from_60_to_70": 141,
+        "from_50_to_60": 116,
+        "less_than_50": 0
+      },
+      "transaction": {
+        "Listings": "Transaction",
+        "Total_Comps": 30,
+        "greater_than_90": 1,
+        "from_80_to_90": 2,
+        "from_70_to_80": 2,
+        "from_60_to_70": 12,
+        "from_50_to_60": 13,
+        "less_than_50": 0
+      }
+    },
+    "rent_stats": {
+      "total": {
+        "Listings": "Aggregate Totals",
+        "Total_Comps": 106,
+        "greater_than_90": 0,
+        "from_80_to_90": 4,
+        "from_70_to_80": 13,
+        "from_60_to_70": 46,
+        "from_50_to_60": 43,
+        "less_than_50": 0
+      }
+    }
+  },
+  "sale_selected_comparables_count": 10,
+  "sale_visualised_comparables_count": 10,
+  "rent_selected_comparables_count": 10,
+  "rent_visualised_comparables_count": 10,
+  "initial_sale_comparables_count": 10,
+  "initial_sale_visualised_comparables_count": 10,
+  "initial_rent_comparables_count": 10,
+  "initial_rent_visualised_comparables_count": 10,
+  "initial_price_sqm_range": [
+    1745.909784,
+    2133.889736
+  ],
+  "initial_price_range": [
+    504567.927576,
+    616694.133704
+  ],
+  "initial_adjusted_price": 560631.03064,
+  "initial_adjusted_rental_price": 2707.118199,
+  "initial_adjusted_rental_yield": 0.05794438162103798,
+  "initial_average_similarity": 0.8782500000000001,
+  "initial_rent_confidence_score": 0.71,
+  "initial_sale_confidence_score": 0.87,
+  "initial_rental_price_sqm_range": [
+    8.4304719,
+    10.303910100000001
+  ],
+  "initial_rental_price_range": [
+    2436.4063791000003,
+    2977.8300189000006
+  ],
+  "initial_location_weight": 0.35,
+  "initial_date_weight": 0.25,
+  "initial_build_area_weight": 0.25,
+  "initial_land_area_weight": 0.0,
+  "initial_construction_year_weight": 0.15,
+  "initial_floor_number_weight": 0.0,
+  "initial_rental_yield_range": [
+    4.74,
+    7.08
+  ],
+  "listing_kinds": [
+    "transactions",
+    "open_market"
+  ],
+  "sale_listing_kinds": [
+    "transactions"
+  ],
+  "rent_listing_kinds": [
+    "open_market"
+  ],
+  "percentage_ranges": [
+    "above_90",
+    "eighty_to_ninety",
+    "seventy_to_eighty",
+    "sixty_to_seventy",
+    "fifty_to_sixty",
+    "below_50"
+  ],
+  "sale_percentage_ranges": [
+    "above_90",
+    "eighty_to_ninety",
+    "seventy_to_eighty",
+    "sixty_to_seventy",
+    "fifty_to_sixty",
+    "below_50"
+  ],
+  "rent_percentage_ranges": [
+    "above_90",
+    "eighty_to_ninety",
+    "seventy_to_eighty",
+    "sixty_to_seventy",
+    "fifty_to_sixty",
+    "below_50"
+  ],
+  "deleted": false,
+  "created_at": "2026-12-01T08:46:56.628334Z",
+  "modified_at": "2026-12-01T13:10:27.424048Z",
+  "owner": null,
+  "client_id": "cln-EXAMPLE01",
+  "kind": "sale",
+  "version": "1.0",
+  "status": "completed",
+  "property_address": "Docs Test Street 1, 7100 Aradippou, Cyprus",
+  "latitude": 34.952,
+  "longitude": 33.589,
+  "property_type": "House",
+  "property_build_area": 289.0,
+  "property_land_area": 1428.0,
+  "property_construction_year": 2007,
+  "property_floor_number": 0,
+  "property_building_floor_count": 2,
+  "objective_value": 0.0,
+  "renovation_year": 2019,
+  "location_weight": 0.35,
+  "date_weight": 0.25,
+  "build_area_weight": 0.25,
+  "construction_year_weight": 0.15,
+  "floor_number_weight": 0.0,
+  "land_area_weight": 0.0,
+  "building_floor_count_weight": 0.0,
+  "road_access_weight": 0.0,
+  "zone_weight": 0.0,
+  "road_access": false,
+  "asset": 2000001,
+  "marketability_report": 10001,
+  "region": 2137,
+  "regional_unit": null,
+  "municipality": 2432,
+  "municipal_unit": 2613,
+  "neighborhood": null
+}
+```
