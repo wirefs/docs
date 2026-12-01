@@ -1,0 +1,158 @@
+---
+title: "List Cyprus sale records"
+description: "Returns cleansed Cyprus property sale records with prices, areas and location."
+openapi: "GET /core/extended-transactions/"
+---
+
+## Overview
+
+Returns individual Cyprus property sales from the Department of Lands and Surveys data, after cleansing. Each record has the sale and accepted prices, dates, location (district, village, quarter), areas and bedroom counts.
+
+You need the `get_extended_transaction_cleansed` permission. Without it, the API returns `403 {"detail": "Don't have permission"}` (verified live).
+
+Results have no fixed order. Filter by date to keep pages stable.
+
+For aggregate figures instead of records, use [Get Cyprus sales statistics](/api-reference/endpoint/cy-sales-statistics).
+
+---
+
+## Query parameters
+
+### Pagination
+
+| Parameter   | Type             | Description                                                                         |
+| ----------- | ---------------- | ----------------------------------------------------------------------------------- |
+| `page`      | integer or `all` | Page number. `all` returns a plain JSON array of every match, with no pagination.   |
+| `page_size` | integer          | Results per page. Defaults to `10`; values above `1000` are capped at `1000`.        |
+
+### Filters
+
+| Parameter                                         | Type                | Description                                                                   |
+| ------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------- |
+| `district_name`                                   | string              | Case-insensitive exact match, for example `Lemesos`, `Lefkosia`, `Larnaka`, `Pafos`, `Ammochostos`. |
+| `village_name`                                    | string              | Case-insensitive exact match.                                                  |
+| `quarter_name_en`                                 | string              | Case-insensitive exact match.                                                  |
+| `district_code`, `village_code`                   | string              | Exact match.                                                                   |
+| `asset_kind`                                      | string              | Exact, case-sensitive match on the lowercase kind, for example `apartment`.    |
+| `transaction_category`                            | string              | `Open Market`, `Bank Restructuring`, `Swap` or `Antiparoxi`.                   |
+| `transaction_kind`                                | string              | `cos` or `sale`.                                                               |
+| `cleansed_date_after`, `cleansed_date_before`     | date (`YYYY-MM-DD`) | Cleansed date range.                                                           |
+| `acceptance_date_after`, `acceptance_date_before` | date (`YYYY-MM-DD`) | Acceptance date range.                                                         |
+| `aggrement_date_after`, `aggrement_date_before`   | date (`YYYY-MM-DD`) | Agreement date range. The parameter names are spelled `aggrement`.            |
+| `min_build_area_final`, `max_build_area_final`    | number              | Range on `build_area_final`, in m².                                            |
+| `min_bedrooms_property`, `max_bedrooms_property`  | integer             | Range on `bedrooms_property`.                                                  |
+| `new_project`, `is_active`                        | boolean             | `true` or `false`.                                                             |
+
+Every other field in the response also works as an exact-match filter, for example `transaction_id`, `urban_degree`, `units_sold` or `sale_price`.
+
+District names use the transliterations returned by `/core/districts/`, so `Lemesos` rather than `Limassol`.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/extended-transactions/?district_name=Lemesos&asset_kind=apartment&cleansed_date_after=2026-01-01&page_size=1" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status            | Description                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| `200 OK`          | Paginated sale records.                                                                       |
+| `400 Bad Request` | A filter value is invalid, for example `{"cleansed_date": ["Enter a valid date."]}`.           |
+| `403 Forbidden`   | Missing or invalid token (`{"detail": "Invalid authorization header"}`), or missing permission (`{"detail": "Don't have permission"}`). Both verified live. |
+| `404 Not Found`   | The `page` doesn't exist: `{"detail": "Invalid page."}`.                                        |
+
+### Response fields
+
+Decimal values are returned as strings.
+
+| Field                                                       | Type                     | Description                                                                         |
+| ----------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| `transaction_id`                                            | string                   | Record ID.                                                                          |
+| `transaction_kind`                                          | string                   | `cos` or `sale`.                                                                    |
+| `transaction_category`                                      | string                   | `Open Market`, `Bank Restructuring`, `Swap` or `Antiparoxi`.                        |
+| `sale_price`                                                | string (decimal)         | Declared sale price in euros.                                                       |
+| `accepted_price`                                            | string (decimal) \| null | Accepted price in euros.                                                            |
+| `price_per_square_meter`                                    | string (decimal) \| null | Price per m².                                                                       |
+| `units_sold`                                                | integer \| null          | Number of units in the sale.                                                        |
+| `acceptance_date`, `agreement_date`, `cleansed_date`        | string \| null           | ISO 8601 timestamps.                                                                |
+| `asset_kind`                                                | string                   | Lowercase property kind, for example `apartment`, `house`, `plot`.                  |
+| `district_code`, `district_name`                            | string                   | District.                                                                           |
+| `village_code`, `village_name`                              | string                   | Village or municipality.                                                            |
+| `quarter_name_en`                                           | string \| null           | Quarter, when known.                                                                |
+| `urban_degree`                                              | integer                  | `1` for urban areas, `2` or `3` for rural.                                          |
+| `land_area`                                                 | string (decimal) \| null | Land area in m².                                                                    |
+| `build_area_final`                                          | string (decimal) \| null | Built area in m².                                                                   |
+| `covered_veranda_area_final`, `uncovered_veranda_area_final` | string (decimal) \| null | Veranda areas in m².                                                               |
+| `weighted_area`                                             | string (decimal)         | Built area plus 33% of covered and 20% of uncovered veranda area, in m².            |
+| `*_asset`, `*_property`                                     | various                  | The same area and bedroom measures as recorded on the linked asset and property: `build_area_asset`, `covered_veranda_area_asset`, `uncovered_veranda_area_asset`, `weighted_area_asset`, `bedrooms_asset`, and the `_property` equivalents. |
+| `bedrooms_property`, `property_bedrooms`                    | integer \| null          | Bedroom counts.                                                                     |
+| `property_construction_year`                                | integer \| null          | Construction year.                                                                  |
+| `new_project`                                               | boolean                  | Whether the sale is part of a new project.                                          |
+| `percent_delta`                                             | string \| null           | Value from the source record, as a string.                                          |
+| `is_active`                                                 | boolean                  | Whether the record is active.                                                       |
+| `created_at`                                                | string \| null           | When the record was created.                                                        |
+
+### Example response
+
+<Note>
+  Example built from the response schema. The docs account doesn't have the
+  `get_extended_transaction_cleansed` permission, so the live call returned
+  `403`. The field names and types match the serializer. The values are
+  illustrative.
+</Note>
+
+```json
+{
+  "count": 1250,
+  "next": "http://pandora.ask-wire.com/core/extended-transactions/?district_name=Lemesos&page=2&page_size=1",
+  "previous": null,
+  "results": [
+    {
+      "transaction_id": "TRX-000000001",
+      "created_at": "2026-10-20T06:15:00Z",
+      "percent_delta": null,
+      "weighted_area": "98.60",
+      "sale_price": "250000.0000",
+      "cleansed_date": "2026-10-14T00:00:00Z",
+      "is_active": true,
+      "asset_kind": "apartment",
+      "district_code": "5",
+      "village_code": "366",
+      "district_name": "Lemesos",
+      "village_name": "Agros",
+      "quarter_name_en": null,
+      "land_area": null,
+      "build_area_final": "92.0000",
+      "price_per_square_meter": "2535.5000",
+      "units_sold": 1,
+      "transaction_category": "Open Market",
+      "accepted_price": "250000.0000",
+      "acceptance_date": "2026-10-14T00:00:00Z",
+      "agreement_date": "2026-09-30T00:00:00Z",
+      "bedrooms_property": 2,
+      "property_construction_year": 2015,
+      "covered_veranda_area_final": "20.0000",
+      "uncovered_veranda_area_final": null,
+      "transaction_kind": "sale",
+      "property_bedrooms": 2,
+      "urban_degree": 3,
+      "build_area_asset": "92.0000",
+      "covered_veranda_area_asset": "20.0000",
+      "uncovered_veranda_area_asset": null,
+      "weighted_area_asset": "98.6000",
+      "build_area_property": "92.0000",
+      "covered_veranda_area_property": "20.0000",
+      "uncovered_veranda_area_property": null,
+      "weighted_area_property": "98.6000",
+      "bedrooms_asset": 2,
+      "new_project": false
+    }
+  ]
+}
+```

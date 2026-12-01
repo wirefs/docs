@@ -1,0 +1,153 @@
+---
+title: "List marketability report tasks"
+description: "Returns your client's report tasks, with filters for status, assignee, dates and location."
+openapi: "GET /api/marketability-report-task/"
+---
+
+## Overview
+
+Returns a paginated list of your client's marketability report tasks, newest first. A task tracks the review of one report: its status, assignee, due date and section switches. See [How marketability reports work](/api-reference/endpoint/marketability-reports-overview#task-statuses).
+
+Users who can't access all reports see only tasks assigned to them, tasks for reports they created, and tasks with no assignee whose report has no creator.
+
+This is also the only way to filter reports: set `extended_response=true` to get a slim copy of each task's report.
+
+---
+
+## Query parameters
+
+### Task filters
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `status` | string | Comma-separated task statuses, for example `in_progress,not_started`. Unknown values return no results. |
+| `assignee` | string | Assignee user ID (case-insensitive). `null` returns unassigned tasks. |
+| `id` | integer | Task ID. |
+| `marketability_report` | integer | Report ID. |
+| `asset` | string | Asset ID of the task's report. |
+| `valuation_order` | string | Valuation order ID. `null` returns tasks without one. |
+| `reference_id` | string | Task reference (case-insensitive). `ref_asset_id` is an alias. `null` returns tasks without one. |
+| `report_reference_id` | string | The report's `reference_id` (case-insensitive), or `null`. |
+| `client_slug` | string | Client slug. An unknown slug returns no results. |
+
+### Report filters
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `property_type` | string | The report's property type (case-insensitive), for example `house`. |
+| `portfolio` | string | The report's portfolio (case-insensitive), or `null`. |
+| `region` | integer | Region ID. |
+| `municipality` | integer | Municipality ID. |
+
+### Dates
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `created_at_after`, `created_at_before` | string | Task created on or after / on or before this date, as `YYYY-MM-DD`. Other formats return `400`. |
+| `due_date_after`, `due_date_before` | string | Task due on or after / on or before this date, as `YYYY-MM-DD`. |
+
+### Response shape, ordering and pagination
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `extended_response` | boolean | `false` | `true` replaces the `marketability_report` ID with a slim report object. The slim report leaves out `similarity_report`, `points_of_interest` and most `zoning_*` fields. |
+| `include_logs` | boolean | `false` | `true` adds each task's `logs`. |
+| `ordering` | string | `-created_at` | A task field to sort by, such as `due_date`, `priority` or `status`. Prefix `-` for descending. Unknown fields are ignored. |
+| `page` | integer or `all` | `1` | Page number. `all` returns every task as a plain JSON array. |
+| `page_size` | integer | `10` | Tasks per page. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/marketability-report-task/?status=in_progress&ordering=due_date&page_size=1" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status | When |
+| --- | --- |
+| `200 OK` | Success. |
+| `400 Bad Request` | Invalid filter value, for example `{"created_at": ["Enter a valid date."]}`. |
+| `403 Forbidden` | Missing or invalid token: `{"detail": "Invalid token"}`. |
+| `404 Not Found` | `page` is past the last page: `{"detail": "Invalid page."}`. |
+
+`results` holds task objects. See [Get a marketability report task](/api-reference/endpoint/marketability-report-task-get#response-fields) for every field.
+
+Example from a live call, anonymised:
+
+```json
+{
+  "count": 1458,
+  "next": "https://pandora.ask-wire.com/api/marketability-report-task/?page=2&page_size=1",
+  "previous": null,
+  "results": [
+    {
+      "id": 10482,
+      "report_section_status": {
+        "executive_summary": true,
+        "economy_overview": true,
+        "real_estate_market_overview": true,
+        "country_analysis": true,
+        "regional_analysis": true,
+        "municipal_analysis": true,
+        "neighbourhood_analysis": true,
+        "local_market_dynamics": false,
+        "adjacent_area_comparison": false,
+        "market_dynamics": false,
+        "property": false,
+        "local_amenities": false,
+        "property_description": false,
+        "urban_planning_and_zoning": true,
+        "opinion_of_value": false,
+        "market_liquidity_assessment": false,
+        "opinion_of_rent": false
+      },
+      "asset_url": null,
+      "customer": {
+        "id": 440,
+        "email": "jane.doe@example.com",
+        "phone_number": "+35700000000",
+        "created_at": "2026-05-27T19:46:27.200433Z",
+        "modified_at": "2026-05-27T19:46:27.200481Z",
+        "name": "Jane Doe",
+        "type": "individual",
+        "address": "Docs Test Street 2, Nicosia, Cyprus",
+        "company": null,
+        "tax_id": null,
+        "client_id": "cln-xxxxxxxxx"
+      },
+      "country": "cyprus",
+      "ref_asset_id": "2036472",
+      "client_slug": "example_client",
+      "owner": "Example Client",
+      "created_by": {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "name": "Jane",
+        "surname": "Doe"
+      },
+      "deleted": false,
+      "created_at": "2026-12-01T08:46:56.323136Z",
+      "modified_at": "2026-12-01T08:47:04.002927Z",
+      "client_id": "cln-xxxxxxxxx",
+      "assignee": null,
+      "status": "in_progress",
+      "priority": "medium",
+      "due_date": "2026-12-07T08:46:56.322259Z",
+      "reference_id": "2036472",
+      "approver": null,
+      "assigned_at": null,
+      "started_at": "2026-12-01T08:47:03.988010Z",
+      "review_ready_at": null,
+      "review_started_at": null,
+      "approved_at": null,
+      "marketability_report": 10544,
+      "valuation_order": 2730
+    }
+  ]
+}
+```

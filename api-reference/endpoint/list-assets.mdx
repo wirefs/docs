@@ -1,0 +1,236 @@
+---
+title: "List managed properties"
+description: "Returns a paginated list of the properties your organisation manages in Ask Wire."
+openapi: "GET /api/assets/"
+---
+
+## Overview
+
+Returns the properties in your own portfolio: the records you created with [Create a property](/api-reference/endpoint/create) or imported into Ask Wire. These are your managed property records, not public market listings. To search public listings, use [List properties](/api-reference/endpoint/get).
+
+The list only ever contains your organisation's properties. Deleted properties are excluded. Results are sorted newest first, by `created_at`, and the order can't be changed.
+
+<Note>
+  You can authenticate with `Authorization: Bearer <token>` or with an API
+  token in the `Api-Token` header.
+</Note>
+
+---
+
+## Query parameters
+
+### Pagination
+
+| Parameter   | Type              | Default | Description                                                                                       |
+| ----------- | ----------------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `page`      | integer or `all`  | `1`     | Page number. Send `all` to get every matching property as a plain array, without the page wrapper. |
+| `page_size` | integer           | `10`    | Results per page. The server applies a configured maximum.                                        |
+
+A page number past the last page returns `404` with `{"detail": "Invalid page."}`.
+
+<Note>
+  The `next` and `previous` links in the response use `http://`. Switch them
+  to `https://` before you follow them, or build the next page URL yourself.
+</Note>
+
+---
+
+### Property attributes
+
+| Parameter       | Type    | Description                                                                             |
+| --------------- | ------- | --------------------------------------------------------------------------------------- |
+| `id`            | integer | A single property ID.                                                                   |
+| `country`       | string  | `greece` or `cyprus`. Case-insensitive.                                                 |
+| `property_type` | string  | Property category, for example `Apartment`. Case-insensitive exact match.              |
+| `portfolio`     | string  | Portfolio name. Case-insensitive exact match.                                           |
+| `purpose`       | string  | `property_management` or `valuation`. Case-insensitive.                                 |
+| `renovated`     | string  | `true`, `false`, or `null` (not set). Any other value is ignored.                       |
+
+---
+
+### Ranges
+
+| Parameter                                        | Type    | Description                              |
+| ------------------------------------------------ | ------- | ---------------------------------------- |
+| `min_price`, `max_price`                         | number  | Price range, inclusive.                  |
+| `build_area_min`, `build_area_max`               | number  | Built area range in sqm, inclusive.      |
+| `land_area_min`, `land_area_max`                 | number  | Land area range in sqm, inclusive.       |
+| `min_bedrooms`, `max_bedrooms`                   | integer | Number of bedrooms, inclusive.           |
+| `min_floor_number`, `max_floor_number`           | integer | Floor number, inclusive.                 |
+| `min_construction_year`, `max_construction_year` | integer | Construction year, inclusive.            |
+
+---
+
+### Location
+
+| Parameter          | Type   | Description                                                                   |
+| ------------------ | ------ | ----------------------------------------------------------------------------- |
+| `municipality_ids` | string | Comma-separated municipality IDs, for example `112,208`.                      |
+| `region`           | integer | Region ID.                                                                   |
+| `regional_unit`    | integer | Regional unit ID.                                                            |
+| `neighborhood`     | integer | Neighborhood ID.                                                             |
+| `address`          | string | Exact, case-sensitive match on the stored address.                           |
+
+---
+
+### Identifiers and cadastral data
+
+| Parameter             | Type   | Description                                                                          |
+| --------------------- | ------ | ------------------------------------------------------------------------------------ |
+| `reference_id`        | string | Your own reference ID. Exact, case-sensitive match.                                  |
+| `registration_code`   | string | Matches any registration code on the property. Case-insensitive exact match.        |
+| `registration_number` | string | Registration number contains this value. Case-insensitive.                           |
+| `sheet`               | string | Cyprus only. Sheet of the property's linked land parcel.                             |
+| `plan`                | string | Cyprus only. Plan of the property's linked land parcel.                              |
+| `parcel_number`       | string | Cyprus only. Parcel number of the property's linked land parcel.                     |
+
+---
+
+### Marketability reports
+
+These filters look at the reports linked to each property. The two `status` filters check the property's latest report.
+
+| Parameter                                    | Type     | Values                                                                                                     | Description                                         |
+| -------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `marketability_report_status`                | string   | `created`, `draft`, `completed`, `discarded`                                                               | Status of the latest report.                        |
+| `marketability_report_id`                    | integer  |                                                                                                            | Properties linked to this report.                   |
+| `marketability_report_task_status`           | string   | `not_started`, `in_progress`, `draft`, `ready_for_review`, `in_review`, `approved`, `on_hold`, `cancelled` | Status of the latest report's task.                 |
+| `marketability_report_task_id`               | integer  |                                                                                                            | Properties linked to this report task.              |
+| `marketability_report_task_approved_at_min`  | datetime |                                                                                                            | Task approved at or after this ISO 8601 timestamp.  |
+| `marketability_report_task_approved_at_max`  | datetime |                                                                                                            | Task approved at or before this ISO 8601 timestamp. |
+
+<Note>
+  Other stored fields, such as `listing_type` and `listing_status`, also
+  accept an exact match. Unknown query parameters are ignored. An invalid
+  value for a typed filter returns `400`, for example
+  `{"build_area_min": ["Enter a number."]}`.
+</Note>
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/assets/?portfolio=Docs%20Test&page_size=2" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status | Description                                                                                       |
+| ------ | ------------------------------------------------------------------------------------------------- |
+| `200`  | A page of properties, or a plain array when `page=all`.                                           |
+| `400`  | A filter value is invalid. The body maps each filter to its errors.                               |
+| `403`  | Missing or invalid credentials, for example `{"detail": "Invalid authorization header"}`.        |
+| `404`  | The requested page doesn't exist: `{"detail": "Invalid page."}`.                                  |
+
+### Response fields
+
+| Field      | Type           | Description                                                                                        |
+| ---------- | -------------- | -------------------------------------------------------------------------------------------------- |
+| `count`    | integer        | Total number of matching properties.                                                               |
+| `next`     | string \| null | URL of the next page.                                                                              |
+| `previous` | string \| null | URL of the previous page.                                                                          |
+| `results`  | array          | Property records. Each has the same shape as [Get a managed property](/api-reference/endpoint/get-asset#response-fields). |
+
+Example response from a live call, trimmed to one of the two results:
+
+```json
+{
+  "count": 2,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 2036515,
+      "ref_asset_id": "docs-test-b",
+      "municipality": { "id": 112, "name_en": "Athens" },
+      "municipal_unit": { "id": 1016, "name_en": "Athens" },
+      "marketability_report_id": null,
+      "marketability_report_status": null,
+      "marketability_report_task_id": null,
+      "marketability_report_task_status": null,
+      "adjusted_price_sqm": null,
+      "marketability_report_task_approved_at": null,
+      "files": [],
+      "images": null,
+      "sub_assets": [],
+      "registration_codes": [],
+      "deleted": false,
+      "notes": null,
+      "created_at": "2026-12-01T13:55:10.735484Z",
+      "modified_at": "2026-12-01T13:55:10.735505Z",
+      "listing_type": null,
+      "title": null,
+      "url": null,
+      "source": null,
+      "eauction_code": null,
+      "reference_id": "docs-test-b",
+      "price": null,
+      "sales_price": null,
+      "auction_status": null,
+      "auction_kind": null,
+      "auction_notice_date": null,
+      "auction_conduct_date": null,
+      "address": "Docs Test Street 2, Athens, Greece",
+      "country": "greece",
+      "client_id": "cln-xxxxxxxxx",
+      "created_by": "00000000-0000-0000-0000-000000000000",
+      "district": null,
+      "zone_name": null,
+      "latitude": 37.9838096,
+      "longitude": 23.7275388,
+      "property_type": "Office",
+      "property_usage": null,
+      "portfolio": "Docs Test",
+      "build_area": 120.0,
+      "basement_area": null,
+      "land_area": null,
+      "covered_veranda_area": null,
+      "uncovered_veranda_area": null,
+      "construction_year": null,
+      "renovated": null,
+      "renovation_year": null,
+      "price_per_sqm": null,
+      "building_floor_count": null,
+      "floor_number": null,
+      "parking_space": null,
+      "has_parking_space": null,
+      "storage_space": null,
+      "garden": null,
+      "heating_type": null,
+      "cooling_type": null,
+      "number_of_bedrooms": null,
+      "number_of_bathrooms": null,
+      "swimming_pool": null,
+      "condition": null,
+      "energy_class": null,
+      "view": null,
+      "right_of_ownership": null,
+      "description": null,
+      "seller": null,
+      "listing_status": null,
+      "marketability_report_reference": null,
+      "owner": null,
+      "auction": false,
+      "road_access": false,
+      "client_name": null,
+      "share_on_sale": null,
+      "overview": null,
+      "coverage_ratio": null,
+      "building_coefficient": null,
+      "map_url": null,
+      "registration_number": null,
+      "registration_block": null,
+      "parcel_id": null,
+      "purpose": "property_management",
+      "_tmp_neighborhood": null,
+      "region": 13,
+      "regional_unit": 87,
+      "neighborhood": 1539
+    }
+  ]
+}
+```

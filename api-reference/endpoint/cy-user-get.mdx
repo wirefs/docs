@@ -1,0 +1,110 @@
+---
+title: "List organisation users"
+description: "Returns the user accounts that belong to your organisation."
+openapi: "GET /core/user/"
+---
+
+## Overview
+
+Returns the users in your organisation (the client your token's user belongs to), newest first. Your own account is included. Users from other organisations are never returned.
+
+The route sits under `/core/`, but it isn't Cyprus-specific. It covers accounts for both Greece and Cyprus.
+
+To create an account, use [Register a user](/api-reference/endpoint/cy-user-create).
+
+---
+
+## Query parameters
+
+| Parameter                            | Type             | Description                                                                         |
+| ------------------------------------ | ---------------- | ----------------------------------------------------------------------------------- |
+| `page`                               | integer or `all` | Page number. `all` returns a plain JSON array with no pagination.                   |
+| `page_size`                          | integer          | Results per page. Defaults to `10`; values above `1000` are capped at `1000`.        |
+| `email`                              | string           | Exact match.                                                                        |
+| `name`, `surname`, `company`         | string           | Exact match.                                                                        |
+| `phone_number`                       | string           | Exact match.                                                                        |
+| `access`                             | string           | Exact match, for example `free`.                                                    |
+| `permission_group`                   | string           | One of the values listed under [Register a user](/api-reference/endpoint/cy-user-create#request-body). |
+| `persona`                            | string           | `agent`, `developer`, `institutional`, `other` or `valuer`.                         |
+| `marketability_report_access_level`  | string           | `Agent`, `Admin` or `Manager`.                                                      |
+| `is_active`, `is_admin`, `is_verified` | boolean        | `true` or `false`.                                                                  |
+| `id`                                 | string (UUID)    | Exact match.                                                                        |
+
+An invalid choice returns `400`, for example `{"permission_group": ["Select a valid choice. bogus is not one of the available choices."]}` (verified live).
+
+<Note>
+  An invalid boolean such as `is_active=notbool` doesn't return `400`. The
+  filter is ignored and you get the unfiltered list (verified live).
+</Note>
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/user/?page_size=2" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status            | Description                                                                    |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `200 OK`          | Paginated users.                                                               |
+| `400 Bad Request` | A filter value is invalid.                                                     |
+| `403 Forbidden`   | Missing or invalid token: `{"detail": "Invalid authorization header"}` (verified live). |
+| `404 Not Found`   | The `page` doesn't exist: `{"detail": "Invalid page."}`.                       |
+
+### Response fields
+
+| Field                        | Type            | Description                                                                         |
+| ---------------------------- | --------------- | ----------------------------------------------------------------------------------- |
+| `count`                      | integer         | Number of users in your organisation that match.                                    |
+| `next`, `previous`           | string \| null  | Page links. They use `http://`; switch to `https://` before following them.         |
+| `results[].id`               | string (UUID)   | User ID.                                                                            |
+| `results[].email`            | string          | Email address.                                                                      |
+| `results[].phone_number`     | string          | Phone number. Older accounts may store it without the leading `+`.                  |
+| `results[].name`, `results[].surname` | string \| null | Name.                                                                       |
+| `results[].company`          | string \| null  | Company name.                                                                       |
+| `results[].permission_group` | string \| null  | Sign-up programme, or `null` for accounts set up without one.                       |
+| `results[].access`           | string \| null  | Access label, for example `free` or `Trial (self signup)`.                          |
+| `results[].meta`             | object          | `registration_number`, `licence_number` and `etek_number`, each a string or `null`. |
+| `results[].client_id`        | string \| null  | Organisation the user belongs to.                                                   |
+
+<Note>
+  The generated OpenAPI schema marks `permission_group` as a required,
+  non-null value. Live responses return `null` for accounts without a sign-up
+  programme.
+</Note>
+
+### Example response
+
+Live response for `page_size=2`, trimmed to one item. Every personal value (ID, email, phone, name, company, `client_id`) is replaced with a placeholder.
+
+```json
+{
+  "count": 46,
+  "next": "http://pandora.ask-wire.com/core/user/?page=2&page_size=2",
+  "previous": null,
+  "results": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "email": "jane.doe@example.com",
+      "phone_number": "306900000001",
+      "name": "Jane",
+      "surname": "Doe",
+      "company": "Example Client",
+      "permission_group": null,
+      "meta": {
+        "registration_number": null,
+        "licence_number": null,
+        "etek_number": null
+      },
+      "access": "free",
+      "client_id": "cln-EXAMPLE01"
+    }
+  ]
+}
+```

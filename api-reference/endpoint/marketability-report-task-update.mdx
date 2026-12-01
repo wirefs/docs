@@ -1,0 +1,148 @@
+---
+title: "Update a marketability report task"
+description: "Changes a task's status, assignee or section switches. Approving a task completes its report."
+openapi: "PATCH /api/marketability-report-task/{id}/"
+---
+
+## Overview
+
+Partially updates a marketability report task. You can change `status`, `assignee` and `report_section_status`. Every update adds a `task_updated` entry to the task's log.
+
+<Warning>
+  Setting `status` to `approved` has lasting effects:
+  - The task's `approver` becomes you, and the report's status becomes `completed`.
+  - The report's comparables that are neither selected nor visualised are **permanently deleted**.
+  - If the task came from a valuation order, the order is completed once all its tasks are done.
+  - For some partner integrations, the finished report is sent to the partner.
+
+  These steps run on every update while the task is `approved`, even if you only change `assignee` or `report_section_status`.
+</Warning>
+
+<Note>
+  This endpoint wasn't called live while writing this page. The request and response are documented from the server code.
+</Note>
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Task ID.    |
+
+---
+
+## Request body
+
+Send JSON with any of these fields. Any other key, such as `priority` or `due_date`, returns `400`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `status` | string | No | `not_started`, `in_progress`, `draft`, `ready_for_review`, `in_review`, `approved`, `on_hold` or `cancelled`. Any status can follow any other. |
+| `assignee` | string \| null | No | ID of a user in your client. `null` unassigns the task. |
+| `report_section_status` | object | No | Section switches, such as `{"opinion_of_rent": true}`. The keys you send are merged into the current values. |
+
+### Side effects
+
+| Change | Effect |
+| --- | --- |
+| `status` to `in_progress` | Sets `started_at`. If the task's valuation order is a draft, it moves to in progress. |
+| `status` to `ready_for_review` | Sets `review_ready_at`. |
+| `status` to `in_review` | Sets `review_started_at`. |
+| `status` to `approved` | Sets `approved_at`. See the warning above. |
+| `assignee` to a user ID | Sets `assigned_at` when the assignee changes, and emails the assignee. The email is sent each time `assignee` is in the request, even if it's unchanged. |
+
+---
+
+## Example request
+
+```bash
+curl -X PATCH "https://pandora.ask-wire.com/api/marketability-report-task/10482/" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "ready_for_review"}'
+```
+
+---
+
+## Response
+
+| Status | When |
+| --- | --- |
+| `200 OK` | Updated. |
+| `400 Bad Request` | Invalid body, such as `{"non_field_errors": ["Fields {'priority'} cannot be updated."]}` or an invalid `status` value. An assignee who doesn't exist or isn't in your client returns `{"error": "Assignee does not belong to the client."}`. |
+| `403 Forbidden` | Missing or invalid token: `{"detail": "Invalid token"}`. |
+| `404 Not Found` | The task doesn't exist, was deleted, or isn't visible to you. |
+
+The body is the updated task, with the same fields as [Get a marketability report task](/api-reference/endpoint/marketability-report-task-get#response-fields), without `logs`.
+
+<Note>
+  In the log entry this endpoint writes, each `previous_<field>` value equals the `new_<field>` value, because the server records the change after applying it. The live log in the [Get a marketability report task](/api-reference/endpoint/marketability-report-task-get#example-response) example shows this. Don't rely on `previous_*` values in `task_updated` entries.
+</Note>
+
+Example built from the response schema, not from a live call. It's anonymised and based on a live task:
+
+```json
+{
+  "id": 10482,
+  "report_section_status": {
+    "executive_summary": true,
+    "economy_overview": true,
+    "real_estate_market_overview": true,
+    "country_analysis": true,
+    "regional_analysis": true,
+    "municipal_analysis": true,
+    "neighbourhood_analysis": true,
+    "local_market_dynamics": false,
+    "adjacent_area_comparison": false,
+    "market_dynamics": false,
+    "property": false,
+    "local_amenities": false,
+    "property_description": false,
+    "urban_planning_and_zoning": true,
+    "opinion_of_value": false,
+    "market_liquidity_assessment": false,
+    "opinion_of_rent": false
+  },
+  "asset_url": null,
+  "customer": {
+    "id": 440,
+    "email": "jane.doe@example.com",
+    "phone_number": "+35700000000",
+    "created_at": "2026-05-27T19:46:27.200433Z",
+    "modified_at": "2026-05-27T19:46:27.200481Z",
+    "name": "Jane Doe",
+    "type": "individual",
+    "address": "Docs Test Street 2, Nicosia, Cyprus",
+    "company": null,
+    "tax_id": null,
+    "client_id": "cln-xxxxxxxxx"
+  },
+  "country": "cyprus",
+  "ref_asset_id": "2036472",
+  "client_slug": "example_client",
+  "owner": "Example Client",
+  "created_by": {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "name": "Jane",
+    "surname": "Doe"
+  },
+  "deleted": false,
+  "created_at": "2026-12-01T08:46:56.323136Z",
+  "modified_at": "2026-12-01T09:20:00.000000Z",
+  "client_id": "cln-xxxxxxxxx",
+  "assignee": null,
+  "status": "ready_for_review",
+  "priority": "medium",
+  "due_date": "2026-12-07T08:46:56.322259Z",
+  "reference_id": "2036472",
+  "approver": null,
+  "assigned_at": null,
+  "started_at": "2026-12-01T08:47:03.988010Z",
+  "review_ready_at": "2026-12-01T09:20:00.000000Z",
+  "review_started_at": null,
+  "approved_at": null,
+  "marketability_report": 10544,
+  "valuation_order": 2730
+}
+```

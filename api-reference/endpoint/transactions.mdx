@@ -1,0 +1,220 @@
+---
+title: "List Greece transactions"
+description: "Returns recorded property transactions in Greece, with price, areas and location."
+openapi: "GET /api/transactions/"
+---
+
+## Overview
+
+Returns recorded property sales in Greece. Each record has the contract date, price, price per m², areas, ownership share and the administrative divisions it falls in.
+
+Results are ordered by `contracted_at`, most recent first. Records with the same date have no fixed order between requests (verified live), so a record can shift between pages while you page through. Records without a positive `price_per_sqm` are left out.
+
+To fetch only matching IDs, for example to diff against data you already hold, use [List Greece transaction IDs](/api-reference/endpoint/transaction-ids).
+
+<Note>
+  Access depends on your account's permissions:
+
+  - You need the `can_read_gr_comparables` permission. Without it, the API
+    returns `403 {"detail": "Don't have permission"}`.
+  - Accounts without access to recent transactions must send
+    `contracted_at_before`, set before the recent-data cutoff (6 months ago by
+    default). A missing or later date returns `403`. A `contracted_at_after`
+    later than the cutoff is also rejected.
+  - Accounts limited to certain regions must send
+    `administrative_division_level_5` with a municipality in an allowed region.
+</Note>
+
+---
+
+## Query parameters
+
+### Pagination and fields
+
+| Parameter   | Type             | Description                                                                                                      |
+| ----------- | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `page`      | integer or `all` | Page number. `all` returns a plain JSON array of every match, with no pagination. Use it only with narrow filters. |
+| `page_size` | integer          | Results per page. Defaults to `10`; values above `1000` are capped at `1000` (verified live).                     |
+| `fields`    | string           | Comma-separated response fields to keep, for example `id,price,contracted_at`. Other fields are dropped.          |
+
+### Location
+
+| Parameter                         | Type    | Description                                                                                         |
+| --------------------------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `region`                          | integer | Region ID.                                                                                          |
+| `regional_unit`                   | integer | Regional unit ID.                                                                                   |
+| `municipality`                    | integer | Municipality ID. Exact match.                                                                       |
+| `municipal_unit`                  | integer | Municipal unit ID.                                                                                  |
+| `administrative_division`         | integer | Administrative division ID.                                                                         |
+| `administrative_division_level_5` | string  | Comma-separated municipality IDs. Substring match: see the warning below.                           |
+| `administrative_division_level_6` | string  | Comma-separated municipal unit IDs. Substring match.                                                |
+
+<Warning>
+  `administrative_division_level_5` and `administrative_division_level_6`
+  match IDs that **contain** the value. Verified live: `administrative_division_level_5=32`
+  returned 17,425 records, including municipality `328`, while
+  `municipality=32` returned 0. Use `municipality` and `municipal_unit` for
+  exact matches. Send `administrative_division_level_5` only when your account
+  is limited to certain regions and needs it for the permission check.
+</Warning>
+
+### Date, price and size
+
+| Parameter               | Type                 | Description                                         |
+| ----------------------- | -------------------- | --------------------------------------------------- |
+| `contracted_at_after`   | date (`YYYY-MM-DD`)  | Contract date on or after.                          |
+| `contracted_at_before`  | date (`YYYY-MM-DD`)  | Contract date on or before.                         |
+| `property_type`         | string               | Comma-separated types: `apartment`, `house`, `plot`, `commercial`, `warehouse`, `parking`, `industrial`, `other`. |
+| `min_price`, `max_price` | number              | Price range in euros.                               |
+| `min_build_area`, `max_build_area` | number   | Range on `main_area`, in m².                        |
+| `min_land_area`, `max_land_area` | number     | Range on `parcel_area`, in m².                      |
+| `min_construction_year`, `max_construction_year` | integer | Construction year range.               |
+
+The `property_type` values above are the ones found in the data (verified live; together they cover every record).
+
+Every other field in the response also works as an exact-match filter, for example `construction_year`, `real_rights`, `floor`, `sub_property_type`, `code` or `external_id`. The exception is `id`, which is ignored.
+
+---
+
+## Example requests
+
+```bash
+curl "https://pandora.ask-wire.com/api/transactions/?page_size=2" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Apartments and houses in one municipality in 2025, returning only a few fields:
+
+```bash
+curl "https://pandora.ask-wire.com/api/transactions/?municipality=328&property_type=apartment,house&contracted_at_after=2025-01-01&contracted_at_before=2025-12-31&fields=id,price,contracted_at,property_type" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status            | Description                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| `200 OK`          | Paginated transactions.                                                                           |
+| `400 Bad Request` | A filter value is invalid, for example `{"contracted_at": ["Enter a valid date."]}` or `{"min_price": ["Enter a number."]}` (verified live). |
+| `403 Forbidden`   | Missing or invalid token (`{"detail": "Invalid authorization header"}`), or missing permissions (see the note above). |
+| `404 Not Found`   | The `page` doesn't exist: `{"detail": "Invalid page."}`.                                           |
+
+### Response fields
+
+| Field                              | Type                     | Description                                                                 |
+| ---------------------------------- | ------------------------ | --------------------------------------------------------------------------- |
+| `count`                            | integer                  | Total number of matching transactions.                                      |
+| `next`, `previous`                 | string \| null           | Page links. They use `http://`; switch to `https://` before following them. |
+| `results[].id`                     | integer                  | Transaction ID.                                                             |
+| `results[].external_id`            | string                   | ID at the source.                                                           |
+| `results[].contracted_at`          | string \| null           | Contract date (`YYYY-MM-DD`).                                               |
+| `results[].price`                  | string (decimal) \| null | Price in euros.                                                             |
+| `results[].price_per_sqm`          | string (decimal) \| null | Price per m² in euros.                                                      |
+| `results[].property_type`          | string \| null           | Property type, for example `apartment`.                                     |
+| `results[].sub_property_type`      | string \| null           | Detailed type as recorded at the source (Greek).                            |
+| `results[].main_area`, `results[].secondary_area` | string (decimal) \| null | Main and secondary areas in m².                         |
+| `results[].total_built_area`       | string (decimal) \| null | Total built area of the building in m².                                     |
+| `results[].parcel_area`            | string (decimal) \| null | Parcel area in m².                                                          |
+| `results[].share`, `results[].parcel_share` | string (decimal) \| null | Ownership shares transferred, in percent.                       |
+| `results[].real_rights`, `results[].parcel_real_rights` | string \| null | Type of right transferred, for example `full_ownership`.         |
+| `results[].construction_year`      | integer \| null          | Construction year.                                                          |
+| `results[].floor`                  | string \| null           | Floor.                                                                      |
+| `results[].condition`              | string \| null           | Condition, often empty.                                                     |
+| `results[].number_of_facades`      | integer \| null          | Number of facades.                                                          |
+| `results[].zone_value`             | string (decimal) \| null | Zone value per m².                                                          |
+| `results[].apaa`                   | boolean \| null          | APAA flag from the source.                                                  |
+| `results[].code`                   | string                   | Code from the source record.                                                |
+| `results[].raw_nomarxia`, `results[].raw_municipality`, `results[].raw_municipal_unit` | string \| null | Location names as recorded at the source (Greek). |
+| `results[].administrative_division`, `results[].administrative_division_level_5`, `results[].administrative_division_level_6` | object \| null | `{id, name_en}` of the matched divisions. Level 5 is the municipality and level 6 the municipal unit. |
+| `results[].region`, `results[].regional_unit`, `results[].municipality`, `results[].municipal_unit` | integer \| null | Administrative division IDs. |
+| `results[].created_at`, `results[].modified_at` | string | ISO 8601 timestamps.                                                  |
+
+<Note>
+  The generated OpenAPI schema describes the nested administrative divisions
+  as full objects. The API returns only `id` and `name_en`.
+</Note>
+
+### Example response
+
+Live response for `page_size=2`, trimmed to one item.
+
+```json
+{
+  "count": 331905,
+  "next": "http://pandora.ask-wire.com/api/transactions/?page=2&page_size=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 539299,
+      "administrative_division": {
+        "id": 1120,
+        "name_en": "Gerakas"
+      },
+      "administrative_division_level_5": {
+        "id": 328,
+        "name_en": "Pallini"
+      },
+      "administrative_division_level_6": {
+        "id": 1120,
+        "name_en": "Gerakas"
+      },
+      "created_at": "2026-10-07T05:54:15.721859Z",
+      "modified_at": "2026-10-07T05:54:15.721876Z",
+      "external_id": "2026_10_9",
+      "raw_nomarxia": "ΑΝΑΤ. ΑΤΤΙΚΗΣ (ΝΟΜΑΡΧΙΑ)",
+      "raw_municipality": "ΓΕΡΑΚΑ",
+      "raw_municipal_unit": "ΓΕΡΑΚΑ",
+      "code": "351490901",
+      "apaa": true,
+      "number_of_facades": 1,
+      "zone_value": "1350.0000",
+      "main_area": "235.2200",
+      "secondary_area": null,
+      "construction_year": 2003,
+      "real_rights": "full_ownership",
+      "share": "100.00000",
+      "property_type": "apartment",
+      "sub_property_type": "Κατοικία ή διαμέρισμα πλήν μονοκατοικίας",
+      "condition": "",
+      "floor": "3",
+      "parcel_area": "497.4000",
+      "parcel_real_rights": "full_ownership",
+      "parcel_share": "33.30000",
+      "total_built_area": "633.4000",
+      "contracted_at": "2026-10-01",
+      "price": "225571.7100",
+      "price_per_sqm": "958.9818",
+      "region": 13,
+      "regional_unit": 62,
+      "municipality": 328,
+      "municipal_unit": 1120
+    }
+  ]
+}
+```
+
+With `fields=id,price,contracted_at,property_type` (live):
+
+```json
+{
+  "count": 331905,
+  "next": "http://pandora.ask-wire.com/api/transactions/?fields=id%2Cprice%2Ccontracted_at%2Cproperty_type&page=2&page_size=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 539299,
+      "property_type": "apartment",
+      "contracted_at": "2026-10-01",
+      "price": "225571.7100"
+    },
+    {
+      "id": 539300,
+      "property_type": "apartment",
+      "contracted_at": "2026-10-01",
+      "price": "54428.2900"
+    }
+  ]
+}
+```

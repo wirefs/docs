@@ -1,0 +1,78 @@
+---
+title: "List Greece transaction IDs"
+description: "Returns only the IDs of Greece transactions that match your filters."
+openapi: "GET /api/transactions/ids/"
+---
+
+## Overview
+
+Returns the IDs of Greece transactions, without the rest of each record. It accepts the same filters, pagination and permissions as [List Greece transactions](/api-reference/endpoint/transactions).
+
+Use it when you only need to know which records match: to count matches, to check which IDs you already store before you fetch full records, or to collect IDs cheaply across many pages. Responses are much smaller than the full list, so pages of up to `1000` IDs are practical.
+
+<Warning>
+  This endpoint doesn't apply the `price_per_sqm > 0` rule that
+  [List Greece transactions](/api-reference/endpoint/transactions) applies. It
+  can return IDs that the full list never shows. Verified live: with
+  `municipality=328&contracted_at_after=2026-01-01`, the full list counted 170
+  records and this endpoint counted 179. Without filters, the counts were
+  331,905 and 342,637.
+</Warning>
+
+Results use the same order, by `contracted_at`, most recent first, and records with the same date have no fixed order. The `fields` parameter has no effect here.
+
+---
+
+## Query parameters
+
+All filters from [List Greece transactions](/api-reference/endpoint/transactions#query-parameters) apply, including `page`, `page_size` (default `10`, max `1000`) and `page=all`. The permission rules are the same too: accounts without access to recent transactions must send `contracted_at_before`.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/transactions/ids/?municipality=328&contracted_at_after=2026-01-01&page_size=2" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status            | Description                                                                  |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `200 OK`          | Paginated IDs.                                                               |
+| `400 Bad Request` | A filter value is invalid, for example `{"contracted_at": ["Enter a valid date."]}`. |
+| `403 Forbidden`   | Missing or invalid token, or missing permissions.                            |
+| `404 Not Found`   | The `page` doesn't exist: `{"detail": "Invalid page."}`.                     |
+
+### Response fields
+
+| Field          | Type           | Description                                                                 |
+| -------------- | -------------- | --------------------------------------------------------------------------- |
+| `count`        | integer        | Total number of matching transactions.                                      |
+| `next`, `previous` | string \| null | Page links. They use `http://`; switch to `https://` before following them. |
+| `results[].id` | integer        | Transaction ID.                                                             |
+
+With `page=all`, the response is a plain array such as `[{"id": 539300}, {"id": 539299}]` (verified live).
+
+### Example response
+
+Live response.
+
+```json
+{
+  "count": 179,
+  "next": "http://pandora.ask-wire.com/api/transactions/ids/?contracted_at_after=2026-01-01&municipality=328&page=2&page_size=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 539299
+    },
+    {
+      "id": 539300
+    }
+  ]
+}
+```

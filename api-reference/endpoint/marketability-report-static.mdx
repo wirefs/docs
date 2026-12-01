@@ -1,0 +1,159 @@
+---
+title: "Get marketability report static data"
+description: "Returns the market context sections of a report: economy, real estate market, region and municipality."
+openapi: "GET /api/marketability-report-static/{id}/"
+---
+
+## Overview
+
+Returns the market context of a marketability report: texts and chart images about the country's economy and real estate market, the region, the municipality and the municipal unit.
+
+This differs from [Get a marketability report](/api-reference/endpoint/marketability-report-get) in three ways:
+
+- **Different ID.** Pass the report's `marketability_report_static_id`, not the report `id`. The value is `null` until report generation adds the static data.
+- **Shared content.** The sections aren't specific to the property. Reports in the same area link to the same economy, region and municipality texts.
+- **Different content.** It holds none of the report's own fields: no valuation, property details, descriptions or scores.
+
+Each section can be `null` when no content exists for that area. In the Cyprus reports checked for this page, only `overview_text` was filled in, and only in its short version.
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description                                                     |
+| --------- | ------- | --------------------------------------------------------------- |
+| `id`      | integer | The report's `marketability_report_static_id`, not the report ID. |
+
+## Query parameters
+
+| Parameter           | Type    | Default | Description |
+| ------------------- | ------- | ------- | ----------- |
+| `short_text`        | boolean | `false` | `true` returns the short version of every text. `false` returns the default (long) version. |
+| `include_full_data` | boolean | `false` | `true` adds the `*_data` chart series fields to each section. They're deprecated and always return `[]`. |
+
+<Note>
+  The server's own schema describes `short_text` the other way round. Verified live: `short_text=true` returns the short texts. Where a section has only a short text, the default response returns an empty string or `null` for it, so try `short_text=true` if texts come back empty.
+</Note>
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/marketability-report-static/11479/" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status | When |
+| --- | --- |
+| `200 OK` | Success. |
+| `403 Forbidden` | Missing or invalid token: `{"detail": "Invalid token"}`. |
+| `404 Not Found` | No static data with that ID: `{"detail": "No MarketabilityReportStatic matches the given query."}`. |
+
+### Response fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `economy_landscape` | object \| null | Country economy: `overview_text`, `gdp_text`, `unemployment_text`, `inflation_text`, `interest_rates_text`, `expectations_text`, and charts for GDP growth, unemployment, consumer prices, interest rates and inflation. |
+| `real_estate_landscape` | object \| null | Country real estate market: `overview_text`, `property_prices_text`, `transactions_text`, `investment_in_real_estate_text`, `construction_activity_permits_cost_text`, `expectations_text`, and charts for the apartment price index, transactions, foreign buyers, building permits and building costs. |
+| `region_overview` | object \| null | Region: `overview_text`, `transactions_property_prices_text`, `expectations_text`, and transaction value charts. |
+| `municipality_overview` | object \| null | Municipality: `overview_text`, `transactions_property_prices_text`, `expectations_text`, and a transaction value chart. |
+| `municipal_unit_overview` | object \| null | Municipal unit: `overview_text` only. |
+| `definitions` | object \| null | Glossary texts such as `opinion_of_value_text` and `liquidity_score_text`. |
+
+Within each section:
+
+| Field pattern | Type | Description |
+| --- | --- | --- |
+| `*_text` | object | `{"el": "...", "en": "..."}`. Values can be `null` or empty, and the object can be `{}`. |
+| `*_embed_image` | string \| null | Chart image URLs per language. |
+| `*_embed_url` | null | Deprecated. Always `null`. |
+| `*_data` | array | Only with `include_full_data=true`. Deprecated. Always `[]`. |
+
+<Warning>
+  `*_embed_image` isn't JSON. It's a string holding a Python-style dict with single quotes, such as `"{'el': 'https://…_el.png', 'en': 'https://…_en.png'}"`. Parse it as a Python literal, or replace the quotes before parsing it as JSON.
+</Warning>
+
+### Example response
+
+Example from a live call for a report in Greece. Cut for length: long texts (ending in `…`) and some text and chart fields of `economy_landscape` and `real_estate_landscape`.
+
+```json
+{
+  "economy_landscape": {
+    "overview_text": {
+      "el": "Η ελληνική οικονομία έχει ανακάμψει σταδιακά από την οικονομική κρίση του 2009, χάρη σε επιτυχείς δημοσιονομικ…",
+      "en": "Greece's economy has steadily recovered from the financial crisis of 2009, largely due to successful fiscal re…"
+    },
+    "gdp_text": {
+      "el": "Το 2ο τρίμηνο του 2026 το ΑΕΠ της Ελλάδας αυξήθηκε κατά 0,3% σε σύγκριση με το προηγούμενο τρίμηνο και κατά 1,…",
+      "en": "In the 2nd quarter of 2026 Greece's GDP grew by 0.3% compared to the previous quarter and by 1.9% year-over-ye…"
+    },
+    "expectations_text": {
+      "el": "Η προοπτική για την ελληνική οικονομία στο 3ο τρίμηνο του 2026 παραμένει θετική, αλλά σαφώς πιο συγκρατημένη α…",
+      "en": "The overall outlook for Greece in the 3rd quarter of 2026 remains positive but markedly more cautious than at…"
+    },
+    "gdp_growth_embed_url": null,
+    "gdp_growth_embed_image": "{'el': 'https://wirefs-production-files.s3.amazonaws.com/metabase/economy_landscape/1_gdp_growth_el.png', 'en': 'https://wirefs-production-files.s3.amazonaws.com/metabase/economy_landscape/1_gdp_growth_en.png'}",
+    "consumer_price_index_embed_image": null
+  },
+  "real_estate_landscape": {
+    "overview_text": {
+      "el": "Η αγορά ακινήτων στην Ελλάδα παρουσιάζει ισχυρή ανάκαμψη από το 2015, με τις τιμές των ακινήτων να αυξάνονται…",
+      "en": "Greece's real estate market has experienced strong recovery since 2015, with property prices rising by 94% thr…"
+    },
+    "construction_activity_permits_cost_text": {
+      "el": "Η κατασκευαστική δραστηριότητα στην Ελλάδα αυξάνεται σταθερά μετά το χαμηλό επίπεδο που είχε φτάσει μετά την κ…",
+      "en": "Construction activity in Greece has been gradually increasing since its post-crisis low. After a steep decline…"
+    },
+    "expectations_text": {
+      "el": "Η ελληνική αγορά ακινήτων αναμένεται να συνεχίσει την ανοδική της πορεία τα επόμενα χρόνια, υποστηριζόμενη από…",
+      "en": "The Greek real estate market is expected to continue its growth trajectory in the coming years, supported by s…"
+    },
+    "apartment_price_index_embed_url": null,
+    "apartment_price_index_embed_image": "{'el': 'https://wirefs-production-files.s3.amazonaws.com/metabase/real_estate_landscape/1_apartment_price_index_el.png', 'en': 'https://wirefs-production-files.s3.amazonaws.com/metabase/real_estate_landscape/1_apartment_price_index_en.png'}",
+    "building_permits_embed_url": null,
+    "building_permits_embed_image": "{'el': 'https://wirefs-production-files.s3.amazonaws.com/metabase/real_estate_landscape/1_building_permits_el.png', 'en': 'https://wirefs-production-files.s3.amazonaws.com/metabase/real_estate_landscape/1_building_permits_en.png'}"
+  },
+  "region_overview": {
+    "overview_text": {
+      "el": "Η Αττική, που περιλαμβάνει την πρωτεύουσα Αθήνα και τις γύρω περιοχές, παραμένει η σημαντικότερη και πιο πυκνο…",
+      "en": "The Attica region, encompassing the capital city Athens and its surrounding areas, continues to be the most si…"
+    },
+    "transactions_property_prices_text": {
+      "el": "Οι τιμές των ακινήτων στην περιφέρεια της Αττικής έχουν δείξει σταθερή ανοδική πορεία τα τελευταία χρόνια, αντ…",
+      "en": "Property prices in the Attica region have shown consistent upward momentum over the past several years, reflec…"
+    },
+    "expectations_text": {
+      "el": "Η προοπτική για την αγορά ακινήτων στην Αττική παραμένει αισιόδοξη, με διάφορους βασικούς παράγοντες να συμβάλ…",
+      "en": "The outlook for the real estate market in Attica remains optimistic, with several key factors contributing to…"
+    },
+    "transaction_value_embed_url": null,
+    "transaction_value_per_property_types_embed_url": null,
+    "transaction_value_embed_image": "{'el': 'https://wirefs-production-files.s3.amazonaws.com/metabase/region_overview/region_transaction_value_20250904_151751_0566f78e.png', 'en': 'https://wirefs-production-files.s3.amazonaws.com/metabase/region_overview/region_transaction_value_20250904_151804_33f9708a.png'}",
+    "transaction_value_per_property_types_embed_image": "{'el': 'https://wirefs-production-files.s3.amazonaws.com/metabase/region_overview/region_transaction_value_per_property_types_20250904_151816_5d5a1ef2.png', 'en': 'https://wirefs-production-files.s3.amazonaws.com/metabase/region_overview/region_transaction_value_per_property_types_20250904_151829_2dc28edb.png'}"
+  },
+  "municipality_overview": {
+    "overview_text": {
+      "el": "Η Γλυφάδα, δήμος της Περιφερειακής Ενότητας Νότιας Αθήνας της Αττικής, βρίσκεται περίπου 12 χιλιόμετρα νότια τ…",
+      "en": "Glyfada, a municipality in the South Athens regional unit of Attica, is located approximately 12 kilometers so…"
+    },
+    "transactions_property_prices_text": {
+      "el": null,
+      "en": null
+    },
+    "expectations_text": {
+      "el": null,
+      "en": null
+    },
+    "transaction_value_embed_url": null,
+    "transaction_value_embed_image": null
+  },
+  "definitions": null,
+  "municipal_unit_overview": null
+}
+```

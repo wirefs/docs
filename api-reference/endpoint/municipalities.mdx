@@ -1,14 +1,16 @@
 ---
 title: "List municipalities"
-description: "Returns a paginated list of municipalities (level 5 in the geographic hierarchy)."
+description: "Returns a paginated list of municipalities (level 5 in the geographic hierarchy) in Greece and Cyprus."
 openapi: "GET /api/municipalities/"
 ---
 
 ## Overview
 
-Municipalities sit at level 5 in the Ask Wire geographic hierarchy: region (3) → regional unit (4) → **municipality (5)** → municipal unit (6) → neighborhood.
+Municipalities sit at level 5 in the Ask Wire geographic hierarchy: region (3) → regional unit (4) → **municipality (5)** → municipal unit (6) → neighbourhood. The list covers Greece and Cyprus (748 municipalities at the time of writing, 422 of them in Cyprus).
 
-Use this endpoint to discover municipality IDs for filtering the [List properties](/api-reference/endpoint/get) endpoint via the `municipality` parameter.
+Use the returned `id` with the `municipality` filter of [List properties](/api-reference/endpoint/get).
+
+This endpoint is public: it doesn't require authentication. A Bearer token or `Api-Token` header is ignored, even an invalid one.
 
 ---
 
@@ -16,53 +18,126 @@ Use this endpoint to discover municipality IDs for filtering the [List propertie
 
 ### Pagination
 
-| Parameter   | Type    | Description                           |
-| ----------- | ------- | ------------------------------------- |
-| `page`      | integer | Page number within the result set.    |
-| `page_size` | integer | Number of results to return per page. |
+| Parameter   | Type              | Default | Description                                                                            |
+| ----------- | ----------------- | ------- | -------------------------------------------------------------------------------------- |
+| `page`      | integer or `all`  | `1`     | Page number. Send `all` to get every matching row as a plain array, without pagination. |
+| `page_size` | integer           | `10`    | Results per page, capped by a server-side maximum. `page_size=1000` returned all 748 rows in testing. |
 
 ---
 
 ### Filters
 
-| Parameter     | Type     | Description                                              |
-| ------------- | -------- | -------------------------------------------------------- |
-| `code`        | string   | Filter by the municipality's short code.                 |
-| `country`     | string   | Filter by country. Available values: `greece`, `cyprus`. |
-| `level`       | integer  | Filter by hierarchy level.                               |
-| `name_en`     | string   | Filter by English name.                                  |
-| `name_gr`     | string   | Filter by Greek name.                                    |
-| `parent_code` | array    | Filter by parent code. Multiple values comma-separated.  |
-| `parent_id`   | integer  | Filter by parent geographic unit ID.                     |
-| `created_at`  | datetime | Filter by creation date (ISO 8601).                      |
-| `modified_at` | datetime | Filter by last modified date (ISO 8601).                 |
+All filters are exact, case-sensitive matches.
+
+| Parameter     | Type     | Description                                                                         |
+| ------------- | -------- | ----------------------------------------------------------------------------------- |
+| `code`        | string   | Municipality code, for example `4501` (Athens).                                     |
+| `country`     | string   | `greece` or `cyprus`.                                                               |
+| `name_en`     | string   | English name, for example `Athens` (`athens` returns nothing).                      |
+| `name_gr`     | string   | Greek name, for example `Αθηναίων`.                                                 |
+| `parent_code` | array    | Parent regional-unit codes, comma-separated, for example `45,46`.                  |
+| `parent_id`   | integer  | Parent regional-unit ID, for example `87` (Central Athens).                         |
+| `level`       | integer  | Hierarchy level. Every row is level `5`, so any other value returns nothing.        |
+| `created_at`  | datetime | Exact creation timestamp (ISO 8601).                                                |
+| `modified_at` | datetime | Exact last-modified timestamp (ISO 8601).                                           |
 
 ---
 
-## Response fields
+## Example request
 
-### Pagination wrapper
-
-| Field      | Type           | Description                                      |
-| ---------- | -------------- | ------------------------------------------------ |
-| `count`    | integer        | Total number of results across all pages.        |
-| `next`     | string \| null | URL of the next page, or `null` if on last page. |
-| `previous` | string \| null | URL of the previous page, or `null` if on first. |
-| `results`  | array          | Array of municipality objects.                   |
+```bash
+curl -X GET "https://pandora.ask-wire.com/api/municipalities/?parent_id=87&page_size=2"
+```
 
 ---
 
-### Municipality object
+## Response
 
-| Field         | Type     | Description                                               |
-| ------------- | -------- | --------------------------------------------------------- |
-| `id`          | integer  | Unique ID.                                                |
-| `name_en`     | string   | Name in English.                                          |
-| `name_gr`     | string   | Name in Greek.                                            |
-| `code`        | string   | Short code for this municipality.                         |
-| `parent_code` | string   | Code of the parent regional unit.                         |
-| `parent_id`   | integer  | ID of the parent regional unit.                           |
-| `level`       | integer  | Level in the geographic hierarchy (5 for municipalities). |
-| `country`     | string   | Country this unit belongs to (e.g. `greece`, `cyprus`).   |
-| `created_at`  | datetime | When this record was created.                             |
-| `modified_at` | datetime | When this record was last modified.                       |
+| Status | Description                                                                     |
+| ------ | ------------------------------------------------------------------------------- |
+| `200`  | Paginated municipalities, or a plain array when `page=all`.                     |
+| `400`  | Invalid filter value, for example `{"created_at": ["Enter a valid date/time."]}`. |
+| `404`  | `page` is past the last page: `{"detail": "Invalid page."}`.                    |
+
+### Response fields
+
+#### Pagination wrapper
+
+Not present when you send `page=all`.
+
+| Field      | Type           | Description                                            |
+| ---------- | -------------- | ------------------------------------------------------ |
+| `count`    | integer        | Total number of matching municipalities.               |
+| `next`     | string \| null | URL of the next page, or `null` on the last page.      |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | Municipality objects.                                  |
+
+The `next` and `previous` URLs use `http://`; switch them to `https://` before you follow them.
+
+#### Municipality object
+
+| Field         | Type            | Description                                                         |
+| ------------- | --------------- | ------------------------------------------------------------------- |
+| `id`          | integer         | Municipality ID.                                                    |
+| `name_en`     | string \| null  | Name in English.                                                    |
+| `name_gr`     | string \| null  | Name in Greek.                                                      |
+| `code`        | string          | Municipality code.                                                  |
+| `parent_code` | string \| null  | Code of the parent division.                                        |
+| `parent_id`   | integer \| null | ID of the parent division (the regional unit for Greece).           |
+| `level`       | integer         | Always `5`.                                                         |
+| `country`     | string          | `greece` or `cyprus`.                                               |
+| `created_at`  | datetime        | When the record was created.                                        |
+| `modified_at` | datetime        | When the record was last modified.                                  |
+
+### Example response
+
+```json
+{
+  "count": 8,
+  "next": "http://pandora.ask-wire.com/api/municipalities/?page=2&page_size=2&parent_id=87",
+  "previous": null,
+  "results": [
+    {
+      "id": 112,
+      "created_at": "2023-06-27T12:32:16.637053Z",
+      "modified_at": "2023-06-27T12:32:16.637069Z",
+      "country": "greece",
+      "parent_id": 87,
+      "name_gr": "Αθηναίων",
+      "name_en": "Athens",
+      "level": 5,
+      "code": "4501",
+      "parent_code": "45"
+    },
+    {
+      "id": 156,
+      "created_at": "2023-06-27T12:32:25.749777Z",
+      "modified_at": "2023-06-27T12:32:25.749789Z",
+      "country": "greece",
+      "parent_id": 87,
+      "name_gr": "Βύρωνος",
+      "name_en": "Vyronas",
+      "level": 5,
+      "code": "4502",
+      "parent_code": "45"
+    }
+  ]
+}
+```
+
+A Cyprus municipality looks like this:
+
+```json
+{
+  "id": 2431,
+  "created_at": "2025-12-04T13:43:14.228218Z",
+  "modified_at": "2025-12-04T13:43:14.228225Z",
+  "country": "cyprus",
+  "parent_id": 2139,
+  "name_gr": "Λευκωσία, Άγιος Δομέτιος",
+  "name_en": "Lefkosia, Agios Dometios",
+  "level": 5,
+  "code": "1010",
+  "parent_code": "1"
+}
+```

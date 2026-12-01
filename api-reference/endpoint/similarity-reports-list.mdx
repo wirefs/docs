@@ -1,0 +1,259 @@
+---
+title: "List similarity reports"
+description: "Returns your organisation's similarity reports, newest first."
+openapi: "GET /api/similarity-report/"
+---
+
+## Overview
+
+A similarity report values one asset from comparable sale and rent listings and recorded transactions near it. It holds the estimated sale price, monthly rent and rental yield, their ranges, confidence scores, and the weights used to score each comparable.
+
+This endpoint lists the reports that belong to your organisation (the client your token's user belongs to). Reports from other organisations and deleted reports aren't returned. Results are ordered by `created_at`, newest first.
+
+To create a report, use [Create a similarity report](/api-reference/endpoint/similarity-report-create). To fetch one by ID, use [Get a similarity report](/api-reference/endpoint/similarity-report-get).
+
+---
+
+## Query parameters
+
+| Parameter   | Type            | Default | Description                                                                                         |
+| ----------- | --------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `page`      | integer or `all` | `1`     | Page number. `all` disables pagination and returns a plain JSON array of every report.               |
+| `page_size` | integer         | `10`    | Results per page. Values above `1000` are capped at `1000`.                                          |
+
+The endpoint takes no filters. Other query parameters, such as `status`, are ignored (verified live).
+
+<Warning>
+  Each report is a large object. Keep `page_size` small: a live request for
+  `page_size=5000` timed out after 120 seconds. Avoid `page=all` unless your
+  organisation has few reports.
+</Warning>
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/similarity-report/?page_size=2" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status          | Description                                                                 |
+| --------------- | --------------------------------------------------------------------------- |
+| `200 OK`        | Paginated reports.                                                          |
+| `403 Forbidden` | Missing or invalid token. The body is `{"detail": "Invalid authorization header"}` or `{"detail": "Invalid token"}`. |
+| `404 Not Found` | The `page` doesn't exist: `{"detail": "Invalid page."}`.                     |
+
+### Response fields
+
+| Field      | Type           | Description                                                                                       |
+| ---------- | -------------- | ------------------------------------------------------------------------------------------------- |
+| `count`    | integer        | Total number of reports in your organisation.                                                     |
+| `next`     | string \| null | URL of the next page.                                                                             |
+| `previous` | string \| null | URL of the previous page.                                                                         |
+| `results`  | array          | Report objects. Each has the same shape as [Get a similarity report](/api-reference/endpoint/similarity-report-get#response-fields). |
+
+<Note>
+  `next` and `previous` use the `http://` scheme. The server answers them with a
+  `301` redirect to `https://`, so switch the scheme before you follow a link.
+</Note>
+
+### Example response
+
+Live response for `page_size=2`, trimmed to one item. `statistics` is shortened, and the address, coordinates, `client_id`, `asset` and `marketability_report` are replaced with placeholders.
+
+```json
+{
+  "count": 1341,
+  "next": "http://pandora.ask-wire.com/api/similarity-report/?page=2&page_size=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 16158,
+      "comparables": [],
+      "adjacent_municipalities_pricing": [],
+      "adjusted_price": "560631.0306",
+      "adjusted_price_sqm": "1939.8998",
+      "rental_adjusted_price_sqm": "9.3672",
+      "adjusted_rental_price": "2707.1182",
+      "adjusted_rental_yield": "0.0579",
+      "average_similarity": "0.88",
+      "sale_confidence_score": 0.87,
+      "rent_confidence_score": 0.71,
+      "price_range": [
+        504567.927576,
+        616694.133704
+      ],
+      "price_sqm_range": [
+        1745.909784,
+        2133.889736
+      ],
+      "run_configuration": {
+        "radius": 2
+      },
+      "rental_price_range": [
+        2436.4063791000003,
+        2977.8300189000006
+      ],
+      "rental_price_sqm_range": [
+        8.4304719,
+        10.303910100000001
+      ],
+      "rental_yield_range": [
+        4.74,
+        7.08
+      ],
+      "statistics": {
+        "sale_stats": {
+          "total": {
+            "Listings": "Aggregate Totals",
+            "Total_Comps": 315,
+            "greater_than_90": 2,
+            "from_80_to_90": 16,
+            "from_70_to_80": 40,
+            "from_60_to_70": 141,
+            "from_50_to_60": 116,
+            "less_than_50": 0
+          },
+          "transaction": {
+            "Listings": "Transaction",
+            "Total_Comps": 30,
+            "greater_than_90": 1,
+            "from_80_to_90": 2,
+            "from_70_to_80": 2,
+            "from_60_to_70": 12,
+            "from_50_to_60": 13,
+            "less_than_50": 0
+          }
+        },
+        "rent_stats": {
+          "total": {
+            "Listings": "Aggregate Totals",
+            "Total_Comps": 106,
+            "greater_than_90": 0,
+            "from_80_to_90": 4,
+            "from_70_to_80": 13,
+            "from_60_to_70": 46,
+            "from_50_to_60": 43,
+            "less_than_50": 0
+          }
+        }
+      },
+      "sale_selected_comparables_count": 10,
+      "sale_visualised_comparables_count": 10,
+      "rent_selected_comparables_count": 10,
+      "rent_visualised_comparables_count": 10,
+      "initial_sale_comparables_count": 10,
+      "initial_sale_visualised_comparables_count": 10,
+      "initial_rent_comparables_count": 10,
+      "initial_rent_visualised_comparables_count": 10,
+      "initial_price_sqm_range": [
+        1745.909784,
+        2133.889736
+      ],
+      "initial_price_range": [
+        504567.927576,
+        616694.133704
+      ],
+      "initial_adjusted_price": 560631.03064,
+      "initial_adjusted_rental_price": 2707.118199,
+      "initial_adjusted_rental_yield": 0.05794438162103798,
+      "initial_average_similarity": 0.8782500000000001,
+      "initial_rent_confidence_score": 0.71,
+      "initial_sale_confidence_score": 0.87,
+      "initial_rental_price_sqm_range": [
+        8.4304719,
+        10.303910100000001
+      ],
+      "initial_rental_price_range": [
+        2436.4063791000003,
+        2977.8300189000006
+      ],
+      "initial_location_weight": 0.35,
+      "initial_date_weight": 0.25,
+      "initial_build_area_weight": 0.25,
+      "initial_land_area_weight": 0.0,
+      "initial_construction_year_weight": 0.15,
+      "initial_floor_number_weight": 0.0,
+      "initial_rental_yield_range": [
+        4.74,
+        7.08
+      ],
+      "listing_kinds": [
+        "transactions",
+        "open_market"
+      ],
+      "sale_listing_kinds": [
+        "transactions"
+      ],
+      "rent_listing_kinds": [
+        "open_market"
+      ],
+      "percentage_ranges": [
+        "above_90",
+        "eighty_to_ninety",
+        "seventy_to_eighty",
+        "sixty_to_seventy",
+        "fifty_to_sixty",
+        "below_50"
+      ],
+      "sale_percentage_ranges": [
+        "above_90",
+        "eighty_to_ninety",
+        "seventy_to_eighty",
+        "sixty_to_seventy",
+        "fifty_to_sixty",
+        "below_50"
+      ],
+      "rent_percentage_ranges": [
+        "above_90",
+        "eighty_to_ninety",
+        "seventy_to_eighty",
+        "sixty_to_seventy",
+        "fifty_to_sixty",
+        "below_50"
+      ],
+      "deleted": false,
+      "created_at": "2026-12-01T08:46:56.628334Z",
+      "modified_at": "2026-12-01T13:10:27.424048Z",
+      "owner": null,
+      "client_id": "cln-EXAMPLE01",
+      "kind": "sale",
+      "version": "1.0",
+      "status": "completed",
+      "property_address": "Docs Test Street 1, 7100 Aradippou, Cyprus",
+      "latitude": 34.952,
+      "longitude": 33.589,
+      "property_type": "House",
+      "property_build_area": 289.0,
+      "property_land_area": 1428.0,
+      "property_construction_year": 2007,
+      "property_floor_number": 0,
+      "property_building_floor_count": 2,
+      "objective_value": 0.0,
+      "renovation_year": 2019,
+      "location_weight": 0.35,
+      "date_weight": 0.25,
+      "build_area_weight": 0.25,
+      "construction_year_weight": 0.15,
+      "floor_number_weight": 0.0,
+      "land_area_weight": 0.0,
+      "building_floor_count_weight": 0.0,
+      "road_access_weight": 0.0,
+      "zone_weight": 0.0,
+      "road_access": false,
+      "asset": 2000001,
+      "marketability_report": 10001,
+      "region": 2137,
+      "regional_unit": null,
+      "municipality": 2432,
+      "municipal_unit": 2613,
+      "neighborhood": null
+    }
+  ]
+}
+```

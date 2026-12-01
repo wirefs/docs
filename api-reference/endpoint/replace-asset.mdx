@@ -1,0 +1,183 @@
+---
+title: "Replace a property"
+description: "Updates a managed property with a full set of fields in one request."
+openapi: "PUT /api/assets/{id}/"
+---
+
+## Overview
+
+Updates a property by its Ask Wire `id`, using the same fields as [Create a property](/api-reference/endpoint/create#request-body). Send the body as `application/json` or `multipart/form-data`.
+
+Despite the method, this isn't a full replacement. Fields you leave out keep their current values. Send a field as `null` to clear it.
+
+<Note>
+  You can authenticate with `Authorization: Bearer <token>` or with an API
+  token in the `Api-Token` header.
+</Note>
+
+### How it differs from PATCH
+
+| | Replace (`PUT`) | [Update](/api-reference/endpoint/update) (`PATCH`) |
+| --- | --- | --- |
+| Required fields | `property_type` | None |
+| Omitted fields | Kept as they are | Kept as they are |
+| `null` values | Clear the field | Clear the field |
+| Validation errors | `400` with field errors | `500 {"error": "Asset update failed"}` for most fields |
+| `registration_codes` | Not supported. A valid list returns `500` | Supported, as a list of strings |
+| `sub_assets`, `files` | Ignored | Supported |
+| `images` | Stored, but not downloaded | Stored and downloaded in the background |
+| Linked marketability report | Not refreshed | Refreshed when relevant fields change |
+| Another organisation's property | `404` | `403` |
+
+We verified the first five rows live, sending JSON and multipart bodies. The rest come from the server code.
+
+Neither method geocodes a changed `address` again. If the property moved, send `latitude`, `longitude` and the division IDs yourself.
+
+<Tip>
+  Use [Update a property](/api-reference/endpoint/update) for most changes.
+  It keeps linked reports, files and registration codes in sync.
+</Tip>
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description                             |
+| --------- | ------- | --------------------------------------- |
+| `id`      | integer | Ask Wire ID of the property to replace. |
+
+---
+
+## Request body
+
+Accepts the fields listed on [Create a property](/api-reference/endpoint/create#request-body), with these differences:
+
+| Field                | Type   | Required | Description                                                                                    |
+| -------------------- | ------ | -------- | ---------------------------------------------------------------------------------------------- |
+| `property_type`      | string | Yes      | Property category. Omitting it returns `400 {"property_type": ["This field is required."]}`.   |
+| `notes`              | string | No       | Notes as HTML. Plain text returns `400 {"notes": ["Content must be valid HTML."]}`.             |
+| `address`            | string | No       | Stored as sent. Coordinates and divisions aren't re-derived.                                   |
+| `region`, `regional_unit`, `neighborhood` | integer | No | Stored as sent. Unlike create, nothing overrides them.                              |
+
+---
+
+## Example request
+
+```bash
+curl -X PUT "https://pandora.ask-wire.com/api/assets/2036514/" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "property_type": "Apartment",
+    "address": "Docs Test Street 1, Athens, Greece",
+    "price": "160000",
+    "build_area": 90
+  }'
+```
+
+---
+
+## Response
+
+| Status | Description                                                                                                         |
+| ------ | ------------------------------------------------------------------------------------------------------------------- |
+| `200`  | The updated property. Same shape as [Get a managed property](/api-reference/endpoint/get-asset#response-fields).   |
+| `400`  | Validation failed. The body maps each field to its errors.                                                          |
+| `403`  | Missing or invalid credentials.                                                                                     |
+| `404`  | No property with this ID in your portfolio: `{"detail": "No Asset matches the given query."}`.                      |
+| `500`  | The body included a valid `registration_codes` list. The response is an HTML error page.                           |
+
+Example response from a live call to the example request. The request didn't send `condition`, `renovated`, `renovation_year`, `number_of_bedrooms`, `portfolio` or `registration_codes`, and they kept their earlier values. Organisation and user IDs are replaced with placeholders.
+
+```json
+{
+  "id": 2036514,
+  "ref_asset_id": "docs-test-a",
+  "municipality": { "id": 112, "name_en": "Athens" },
+  "municipal_unit": { "id": 1016, "name_en": "Athens" },
+  "marketability_report_id": null,
+  "marketability_report_status": null,
+  "marketability_report_task_id": null,
+  "marketability_report_task_status": null,
+  "adjusted_price_sqm": null,
+  "marketability_report_task_approved_at": null,
+  "files": [],
+  "images": null,
+  "sub_assets": [],
+  "registration_codes": [
+    { "id": 22, "code": "DOCS-TEST-0001", "country": "greece" }
+  ],
+  "deleted": false,
+  "notes": "<p>Docs Test asset. Safe to delete.</p>",
+  "created_at": "2026-12-01T13:55:02.193876Z",
+  "modified_at": "2026-12-01T13:55:56.117175Z",
+  "listing_type": null,
+  "title": null,
+  "url": null,
+  "source": null,
+  "eauction_code": null,
+  "reference_id": "docs-test-a",
+  "price": "160000.0000",
+  "sales_price": null,
+  "auction_status": null,
+  "auction_kind": null,
+  "auction_notice_date": null,
+  "auction_conduct_date": null,
+  "address": "Docs Test Street 1, Athens, Greece",
+  "country": "greece",
+  "client_id": "cln-xxxxxxxxx",
+  "created_by": "00000000-0000-0000-0000-000000000000",
+  "district": null,
+  "zone_name": null,
+  "latitude": 37.9838096,
+  "longitude": 23.7275388,
+  "property_type": "Apartment",
+  "property_usage": null,
+  "portfolio": "Docs Test",
+  "build_area": 90.0,
+  "basement_area": null,
+  "land_area": null,
+  "covered_veranda_area": null,
+  "uncovered_veranda_area": null,
+  "construction_year": 1990,
+  "renovated": true,
+  "renovation_year": 2020,
+  "price_per_sqm": null,
+  "building_floor_count": null,
+  "floor_number": null,
+  "parking_space": null,
+  "has_parking_space": null,
+  "storage_space": null,
+  "garden": null,
+  "heating_type": null,
+  "cooling_type": null,
+  "number_of_bedrooms": 2,
+  "number_of_bathrooms": null,
+  "swimming_pool": null,
+  "condition": "fair",
+  "energy_class": null,
+  "view": null,
+  "right_of_ownership": null,
+  "description": null,
+  "seller": null,
+  "listing_status": null,
+  "marketability_report_reference": null,
+  "owner": null,
+  "auction": false,
+  "road_access": false,
+  "client_name": null,
+  "share_on_sale": null,
+  "overview": null,
+  "coverage_ratio": null,
+  "building_coefficient": null,
+  "map_url": null,
+  "registration_number": null,
+  "registration_block": null,
+  "parcel_id": null,
+  "purpose": "property_management",
+  "_tmp_neighborhood": null,
+  "region": 13,
+  "regional_unit": 87,
+  "neighborhood": 1539
+}
+```

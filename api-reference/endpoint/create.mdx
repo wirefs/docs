@@ -1,155 +1,136 @@
 ---
 title: "Create a property"
-description: "Manually create a new property record."
+description: "Adds a new property to your organisation's managed portfolio."
 openapi: "POST /api/assets/"
 ---
 
 ## Overview
 
-Creates a new property record from manually entered data, for example when adding a property that doesn't come from an automated source feed. Supporting documents can be attached in the same request.
+Creates a property record in your organisation's portfolio from data you supply. You can attach supporting documents in the same request.
 
-Send the request as `multipart/form-data` so that files can be included alongside the property fields.
+Send the request as `multipart/form-data`. URL-encoded forms also work, but they can't carry files. A JSON body returns `415 Unsupported Media Type`.
 
 <Note>
-  Location fields are auto-derived server-side from `address` — a verified
-  live create with only `address` and `property_type` came back with
-  `municipality`, `municipal_unit`, `region`, `regional_unit`, `neighborhood`,
-  `latitude`, and `longitude` all populated automatically via geocoding.
-  There's no need to resolve these yourself before creating a record.
+  You can authenticate with `Authorization: Bearer <token>` or with an API
+  token in the `Api-Token` header.
 </Note>
 
+### How location is resolved
+
+The server works out the location from what you send:
+
+- **Address only.** The address is geocoded to `latitude` and `longitude`.
+- **Coordinates only.** The coordinates are reverse-geocoded to an `address`.
+- **Address and coordinates.** Both are stored as sent.
+
+Once coordinates are known, the server derives `country`, `region`, `regional_unit`, `municipality`, `municipal_unit` and `neighborhood` from them. These derived values replace any `country`, `region`, `regional_unit` or `neighborhood` you send. In a live test, a create with `region=2` came back with `region: 13`, the region of the geocoded Athens address.
+
+If no coordinates can be resolved, the property is still created, without a location. `country` then keeps the value you sent, or `greece` if you sent none.
+
+For Cyprus properties, the server also looks up the land parcel at the coordinates and fills in `parcel_id`, `registration_number` and `registration_block`. If you send `parcel_id` without coordinates, the coordinates come from the parcel. A Cyprus property with `property_type` `Plot` always gets `road_access: true`.
+
 <Warning>
-  `notes` must be valid HTML, not plain text — sending plain text returns
-  `400 {"notes": ["Content must be valid HTML."]}`. Wrap content in a tag,
-  e.g. `<p>your text</p>`. On
-  [Update a property](/api-reference/endpoint/update), the same invalid input
-  returns a `500` instead of this `400`, so validate HTML client-side before
-  sending to either endpoint.
+  If your organisation has a usage contract for the property's country, each
+  new property uses one unit of the contract's active portfolio properties
+  allowance. When the allowance is used up, the request returns `403` with an
+  `error` message, and nothing is created.
 </Warning>
 
 ---
 
-## Request
+## Request body
 
-### Body (multipart/form-data)
+All fields except `property_type` are optional. Your organisation is always set from your credentials. `client_id` in the body is ignored.
 
-#### Core fields
+### Core fields
 
-| Field          | Type   | Description                                              |
-| -------------- | ------ | --------------------------------------------------------- |
-| `portfolio`    | string | Portfolio the property belongs to.                        |
-| `ref_asset_id` | string | Your own external reference ID for this property.         |
-| `reference_id` | string | Source system reference ID.                                |
-| `notes`        | string | Free-text internal notes.                                 |
+| Field          | Type   | Required | Description                                                                                         |
+| -------------- | ------ | -------- | --------------------------------------------------------------------------------------------------- |
+| `property_type` | string | Yes     | `Apartment`, `House`, `Field`, `Plot`, `Warehouse`, `Shop`, `Office`, `Storage`, `Retail`, `Right to Build`, `Parking space` or `Other`. Case-sensitive. |
+| `reference_id` | string | No       | Your own reference ID, up to 255 characters. Returned as both `reference_id` and `ref_asset_id`.     |
+| `portfolio`    | string | No       | Portfolio name, up to 255 characters.                                                               |
+| `purpose`      | string | No       | `property_management` (default) or `valuation`.                                                     |
+| `notes`        | string | No       | Notes as HTML. See [Notes format](#notes-format).                                                    |
 
-<Note>
-  Always send `purpose` as the fixed value `"property_management"` on
-  create. It isn't a field you vary per request.
-</Note>
+### Location
 
----
+| Field           | Type    | Required | Description                                                                                    |
+| --------------- | ------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `address`       | string  | No       | Full address, up to 255 characters. Geocoded when you don't send coordinates.                  |
+| `latitude`      | number  | No       | Latitude.                                                                                      |
+| `longitude`     | number  | No       | Longitude.                                                                                     |
+| `country`       | string  | No       | `greece` or `cyprus`. Replaced by the derived country when coordinates are known.              |
+| `region`        | integer | No       | Region ID. Replaced by the derived value when coordinates are known.                           |
+| `regional_unit` | integer | No       | Regional unit ID. Replaced by the derived value when coordinates are known.                    |
+| `neighborhood`  | integer | No       | Neighborhood ID. Replaced by the derived value when coordinates are known.                     |
+| `district`      | string  | No       | Free-text district name.                                                                       |
+| `zone_name`     | string  | No       | Free-text zone name.                                                                           |
 
-#### Classification
+### Property details
 
-| Field            | Type   | Values                       | Description                                                             |
-| ---------------- | ------ | ----------------------------- | ------------------------------------------------------------------------ |
-| `country`        | string | `greece`, `cyprus`            | Country the property is located in.                                     |
-| `listing_type`   | string | `rent`, `sale`, `sold`        | Listing type, if this asset is also a listing.                          |
-| `listing_status` | string | `active`, `inactive`          | Listing status.                                                          |
+`property_usage`, `heating_type`, `cooling_type`, `energy_class`, `condition` and `view` are free text, up to 255 characters. The values shown are the conventions the Ask Wire web app uses, not values the API enforces.
 
----
+| Field                    | Type    | Required | Description                                                                   |
+| ------------------------ | ------- | -------- | ----------------------------------------------------------------------------- |
+| `property_usage`         | string  | No       | Intended use, for example `residential` or `commercial`.                      |
+| `listing_type`           | string  | No       | `rent`, `sale` or `sold`.                                                     |
+| `listing_status`         | string  | No       | `active` or `inactive`.                                                       |
+| `price`                  | number  | No       | Asking or listed price. Up to four decimal places.                            |
+| `sales_price`            | number  | No       | Sale price.                                                                   |
+| `price_per_sqm`          | number  | No       | Price per sqm. It isn't calculated for you.                                   |
+| `build_area`             | number  | No       | Built area in sqm.                                                            |
+| `land_area`              | number  | No       | Land area in sqm.                                                             |
+| `basement_area`          | number  | No       | Basement area in sqm.                                                         |
+| `covered_veranda_area`   | number  | No       | Covered veranda area in sqm.                                                  |
+| `uncovered_veranda_area` | number  | No       | Uncovered veranda area in sqm.                                                |
+| `construction_year`      | integer | No       | Year of construction.                                                         |
+| `renovated`              | boolean | No       | Whether the property has been renovated.                                      |
+| `renovation_year`        | integer | No       | Year of the latest renovation.                                                |
+| `building_floor_count`   | integer | No       | Number of floors in the building.                                             |
+| `floor_number`           | integer | No       | Floor the property is on.                                                     |
+| `number_of_bedrooms`     | integer | No       | Number of bedrooms.                                                           |
+| `number_of_bathrooms`    | integer | No       | Number of bathrooms.                                                          |
+| `parking_space`          | integer | No       | Number of parking spaces.                                                     |
+| `has_parking_space`      | boolean | No       | Whether the property has parking.                                             |
+| `storage_space`          | integer | No       | Number of storage spaces.                                                     |
+| `garden`                 | boolean | No       | Has a garden.                                                                 |
+| `swimming_pool`          | boolean | No       | Has a swimming pool.                                                          |
+| `road_access`            | boolean | No       | Has direct road access. Defaults to `false`.                                  |
+| `heating_type`           | string  | No       | For example `autonomous (Gas)`, `central (Oil)` or `heatpump`.                |
+| `cooling_type`           | string  | No       | Type of cooling.                                                              |
+| `energy_class`           | string  | No       | For example `A+`, `B` or `G`.                                                 |
+| `condition`              | string  | No       | For example `poor`, `fair` or `good`.                                         |
+| `view`                   | string  | No       | For example `poor`, `fair` or `good`.                                         |
+| `right_of_ownership`     | string  | No       | Type of ownership right.                                                      |
+| `coverage_ratio`         | number  | No       | Coverage ratio of the plot.                                                   |
+| `building_coefficient`   | number  | No       | Building coefficient of the plot.                                             |
+| `title`                  | string  | No       | Short title.                                                                  |
+| `description`            | string  | No       | Free-text description.                                                        |
 
-#### Location
+### Cadastral details
 
-<Note>
-  Per the backend's own schema, `municipality` is **not** a field you can
-  set directly — send `address` and the server geocodes `municipality`,
-  `region`, `regional_unit`, and `neighborhood` automatically (verified
-  against a live response). Use `region` / `regional_unit` / `neighborhood`
-  below only if you need to override the geocoded result.
-</Note>
+| Field                 | Type   | Required | Description                                       |
+| --------------------- | ------ | -------- | ------------------------------------------------- |
+| `parcel_id`           | string | No       | Cyprus land parcel ID, up to 30 characters.       |
+| `registration_number` | string | No       | Cadastral registration number.                    |
+| `registration_block`  | string | No       | Cadastral registration block.                     |
 
-| Field           | Type    | Description                                                          |
-| --------------- | ------- | ---------------------------------------------------------------------- |
-| `address`       | string  | Full address string. Drives automatic geocoding.                     |
-| `latitude`      | number  | Latitude coordinate.                                                  |
-| `longitude`     | number  | Longitude coordinate.                                                 |
-| `district`      | string  | Free-text district name.                                              |
-| `zone_name`     | string  | Free-text zone name.                                                  |
-| `region`        | integer | Region ID (level 3). Overrides the geocoded value if set.             |
-| `regional_unit` | integer | Regional unit ID (level 4). Overrides the geocoded value if set.      |
-| `neighborhood`  | integer | Neighborhood ID. Overrides the geocoded value if set.                 |
+You can't set `registration_codes` on create. Add them afterwards with [Update a property](/api-reference/endpoint/update).
 
----
+### Files and images
 
-#### Property details
+| Field    | Type     | Required | Description                                                                                                                                         |
+| -------- | -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `files`  | file     | No       | A document to attach. Repeat the field for each file. Same rules as [Attach files to a property](/api-reference/endpoint/asset-files): up to 10 files, 25 MB each, PDF, DOCX, JPEG, PNG or ZIP. |
+| `images` | string   | No       | Public `http` or `https` URL of a JPEG or PNG image. Repeat the field for each URL, up to 25. The images are downloaded in the background.            |
 
-<Note>
-  `property_type` is the only field below with a server-enforced enum,
-  verified against the backend's own schema. `property_usage`,
-  `heating_type`, `energy_class`, `condition`, and `view` are free-text
-  strings (up to 255 characters) as far as the API is concerned — the values
-  listed for them are conventions used by the Ask Wire web app, not
-  constraints the API enforces.
-</Note>
+Files are validated before the property is created. An invalid file returns `400` and creates nothing.
 
-| Field                     | Type    | Values                                          | Description                                    |
-| ------------------------- | ------- | ------------------------------------------------ | ----------------------------------------------- |
-| `property_type`           | string  | `Apartment`, `House`, `Field`, `Plot`, `Warehouse`, `Shop`, `Office`, `Storage`, `Retail`, `Right to Build`, `Parking space`, `Other` | Property category. Required.                    |
-| `property_usage`          | string  | e.g. `residential`, `commercial`, `mixed`         | Intended use of the property. Free text.        |
-| `land_use`                | string  | e.g. `residential`, `commercial`, `mixed`         | Zoning / permitted use of the land. Free text.  |
-| `price`                   | number  |                                                    | Asking or listed price.                         |
-| `build_area`              | number  |                                                    | Built area in sqm.                              |
-| `land_area`               | number  |                                                    | Land area in sqm.                               |
-| `basement_area`           | number  |                                                    | Basement area in sqm.                           |
-| `covered_veranda_area`    | number  |                                                    | Covered veranda area in sqm.                    |
-| `uncovered_veranda_area`  | number  |                                                    | Uncovered veranda area in sqm.                  |
-| `construction_year`       | integer |                                                    | Year the building was constructed.              |
-| `renovated`                | boolean | `true`, `false`                                   | Whether the property has been renovated.        |
-| `renovation_year`         | integer |                                                    | Year of the most recent renovation.             |
-| `building_floor_count`    | integer |                                                    | Total number of floors in the building.         |
-| `floor_number`            | integer |                                                    | Floor the property is on.                       |
-| `number_of_bedrooms`      | integer |                                                    | Number of bedrooms.                             |
-| `number_of_bathrooms`     | integer |                                                    | Number of bathrooms.                            |
-| `parking_space`           | integer |                                                    | Number of parking spaces.                       |
-| `storage_space`           | integer |                                                    | Number of storage spaces.                       |
-| `heating_type`            | string  | e.g. `autonomous (Oil)`, `autonomous (Gas)`, `central (Oil)`, `central (Gas)`, `heatpump`, `Fireplace/Stove` | Type of heating system. Free text. |
-| `energy_class`            | string  | e.g. `A+`, `A`, `B+`, `B`, `C`, `D`, `E`, `F`, `G` | Energy performance rating. Free text.           |
-| `condition`               | string  | e.g. `poor`, `fair`, `good`                       | Overall condition of the property. Free text.   |
-| `view`                    | string  | e.g. `poor`, `fair`, `good`                       | Quality of the view from the property. Free text. |
-| `garden`                  | boolean | `true`, `false`                                   | Has a garden.                                   |
-| `swimming_pool`           | boolean | `true`, `false`                                   | Has a swimming pool.                            |
-| `road_access`             | boolean | `true`, `false`                                   | Has direct road access.                         |
-| `percent_of_ownership`    | number  |                                                    | Percentage of ownership held for this property. |
-| `building_coefficient`    | number  |                                                    | Building coefficient for the plot.              |
-| `coverage_ratio`          | number  |                                                    | Coverage ratio for the plot.                    |
+### Notes format
 
----
+`notes` must be HTML. Plain text returns `400` with `{"notes": ["Content must be valid HTML."]}`. Wrap your text in a tag, for example `<p>Your text</p>`.
 
-#### Cadastral details
-
-<Note>
-  `sheet_number`, `plan_number`, `parcel_block_number`, `parcel_number`,
-  and `block_number` are **not** fields on this endpoint — per the backend
-  schema, only the fields below are accepted here. Those other identifiers
-  belong to a separate Cyprus cadastral-search lookup flow in the app, not
-  to asset creation.
-</Note>
-
-| Field                  | Type   | Description                                                          |
-| ----------------------- | ------ | ----------------------------------------------------------------------- |
-| `parcel_id`             | string | Parcel identifier (max 30 characters).                                |
-| `registration_number`   | string | Cadastral registration number.                                        |
-| `registration_block`    | string | Cadastral registration block.                                         |
-| `registration_codes`    | array  | Array of `{ code, country }` objects. `code` is required per entry.   |
-
----
-
-#### Files
-
-| Field   | Type      | Description                                                          |
-| ------- | --------- | ---------------------------------------------------------------------- |
-| `files` | file[]    | One or more supporting documents to attach. Repeat the field per file. |
+Allowed tags are `p`, `br`, `b`, `strong`, `i`, `em`, `u`, `h1`, `h2`, `h3`, `ul`, `ol`, `li`, `span` and `a`. Tags must be closed and properly nested. The only allowed attributes are `href`, `rel` and `target` on `a`, `class`, `contenteditable` and `style` on `span`, and `data-list` on `li`.
 
 ---
 
@@ -158,13 +139,15 @@ Send the request as `multipart/form-data` so that files can be included alongsid
 ```bash
 curl -X POST "https://pandora.ask-wire.com/api/assets/" \
   -H "Authorization: Bearer YOUR_TOKEN" \
-  --form 'address="12 Ledra Street, Nicosia"' \
+  --form 'address="Docs Test Street 1, Athens, Greece"' \
   --form 'property_type="Apartment"' \
-  --form 'property_usage="residential"' \
-  --form 'purpose="property_management"' \
-  --form 'price="185000"' \
-  --form 'build_area="95"' \
+  --form 'reference_id="docs-test-a"' \
+  --form 'portfolio="Docs Test"' \
+  --form 'price="150000"' \
+  --form 'build_area="85"' \
   --form 'number_of_bedrooms="2"' \
+  --form 'construction_year="1990"' \
+  --form 'notes="<p>Docs Test asset. Safe to delete.</p>"' \
   --form 'files=@/path/to/title-deed.pdf'
 ```
 
@@ -172,12 +155,19 @@ curl -X POST "https://pandora.ask-wire.com/api/assets/" \
 
 ## Response
 
-Returns `201 Created` with the full created asset record — same shape as [Update a property](/api-reference/endpoint/update#response). Verified against a live response for a minimal create (`address` + `property_type` only):
+| Status | Description                                                                                                                                       |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `201`  | The created property. Same shape as [Get a managed property](/api-reference/endpoint/get-asset#response-fields).                                 |
+| `400`  | Validation failed. Field errors look like `{"property_type": ["This field is required."]}`. File errors look like `{"error": "..."}`.             |
+| `403`  | Missing or invalid credentials (`{"detail": "..."}`), or your contract allowance is used up (`{"error": "..."}`).                                 |
+| `415`  | The body isn't `multipart/form-data` or a URL-encoded form.                                                                                       |
+
+Example response from a live call. The request sent the fields shown in the example request, without the file, plus `region=2`. Organisation and user IDs are replaced with placeholders.
 
 ```json
 {
-  "id": 2024230,
-  "ref_asset_id": null,
+  "id": 2036514,
+  "ref_asset_id": "docs-test-a",
   "municipality": { "id": 112, "name_en": "Athens" },
   "municipal_unit": { "id": 1016, "name_en": "Athens" },
   "marketability_report_id": null,
@@ -187,20 +177,20 @@ Returns `201 Created` with the full created asset record — same shape as [Upda
   "adjusted_price_sqm": null,
   "marketability_report_task_approved_at": null,
   "files": [],
+  "images": null,
   "sub_assets": [],
   "registration_codes": [],
   "deleted": false,
-  "notes": null,
-  "created_at": "2026-09-15T16:48:46.873560Z",
-  "modified_at": "2026-09-15T16:48:46.873583Z",
+  "notes": "<p>Docs Test asset. Safe to delete.</p>",
+  "created_at": "2026-12-01T13:55:02.193876Z",
+  "modified_at": "2026-12-01T13:55:02.193891Z",
   "listing_type": null,
   "title": null,
   "url": null,
-  "images": null,
   "source": null,
   "eauction_code": null,
-  "reference_id": null,
-  "price": null,
+  "reference_id": "docs-test-a",
+  "price": "150000.0000",
   "sales_price": null,
   "auction_status": null,
   "auction_kind": null,
@@ -208,20 +198,21 @@ Returns `201 Created` with the full created asset record — same shape as [Upda
   "auction_conduct_date": null,
   "address": "Docs Test Street 1, Athens, Greece",
   "country": "greece",
-  "client_id": "cln-ixSNPPuSA",
+  "client_id": "cln-xxxxxxxxx",
+  "created_by": "00000000-0000-0000-0000-000000000000",
   "district": null,
   "zone_name": null,
   "latitude": 37.9838096,
   "longitude": 23.7275388,
   "property_type": "Apartment",
   "property_usage": null,
-  "portfolio": null,
-  "build_area": null,
+  "portfolio": "Docs Test",
+  "build_area": 85.0,
   "basement_area": null,
   "land_area": null,
   "covered_veranda_area": null,
   "uncovered_veranda_area": null,
-  "construction_year": null,
+  "construction_year": 1990,
   "renovated": null,
   "renovation_year": null,
   "price_per_sqm": null,
@@ -233,7 +224,7 @@ Returns `201 Created` with the full created asset record — same shape as [Upda
   "garden": null,
   "heating_type": null,
   "cooling_type": null,
-  "number_of_bedrooms": null,
+  "number_of_bedrooms": 2,
   "number_of_bathrooms": null,
   "swimming_pool": null,
   "condition": null,
@@ -257,10 +248,11 @@ Returns `201 Created` with the full created asset record — same shape as [Upda
   "registration_block": null,
   "parcel_id": null,
   "purpose": "property_management",
+  "_tmp_neighborhood": null,
   "region": 13,
   "regional_unit": 87,
   "neighborhood": 1539
 }
 ```
 
-See [Update a property](/api-reference/endpoint/update#response) for the full response field reference — the shape is identical.
+See [Get a managed property](/api-reference/endpoint/get-asset#response-fields) for a description of each field.

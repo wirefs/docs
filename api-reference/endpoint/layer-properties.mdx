@@ -1,36 +1,163 @@
 ---
 title: "Query layer properties"
-description: "Retrieve properties from geographic and environmental layers for a given location."
+description: "Get normalised parcel, zoning, seismic, flood, wildfire or country data for a coordinate."
 openapi: "GET /api/layer-properties/"
 ---
 
 ## Overview
 
-Returns properties from a broader set of geographic and environmental layers for a given coordinate. Primarily covers Cyprus-focused layers including floods, seismic zones, and wildfire risk.
+Returns a small, normalised set of fields from one map layer at a latitude/longitude. Each layer has its own response shape.
 
-Authentication is not enforced at the schema level, but a valid Bearer token is recommended for production integrations.
+| Layer             | Source                  | Coverage    | Returns                                               |
+| ----------------- | ----------------------- | ----------- | ----------------------------------------------------- |
+| `parcels`         | Greece GIS service      | Greece      | KAEK of the parcel.                                   |
+| `building_blocks` | Greece GIS service      | Greece      | Building-block (OT) zoning terms.                     |
+| `seismic_zones`   | Greece GIS service      | Greece      | Seismic hazard zone.                                  |
+| `floods`          | Greece GIS service      | Greece      | Whether the point is in a mapped flood zone.          |
+| `wildfire`        | Greece GIS service      | Greece      | Wildfire danger class.                                |
+| `country`         | Mapbox                  | Worldwide   | Country name.                                         |
+
+<Warning>
+  Every layer except `country` uses Greek datasets, so this endpoint doesn't
+  cover Cyprus. A Cyprus point, such as Nicosia
+  (`35.1725, 33.365`), returns `{}` for `parcels`, `building_blocks`,
+  `seismic_zones` and `wildfire`, and `{"risk_indicator": false}` for
+  `floods`. Only `country` returns data (`{"country": "Cyprus"}`).
+</Warning>
+
+Fields with no value are left out, so a point with no data returns `200` with `{}` rather than `404`. This endpoint requires a Bearer token. The `Api-Token` header isn't accepted here.
 
 ---
 
 ## Query parameters
 
-| Parameter   | Type   | Required | Description                                                                                         |
-| ----------- | ------ | -------- | --------------------------------------------------------------------------------------------------- |
-| `latitude`  | number | Yes      | Latitude of the location.                                                                           |
-| `longitude` | number | Yes      | Longitude of the location.                                                                          |
-| `layer`     | string | Yes      | Layer type. One of: `building_blocks`, `country`, `floods`, `parcels`, `seismic_zones`, `wildfire`. |
-
----
-
-## Response
-
-Returns layer data for the given location. Contact the Ask Wire team to confirm the expected payload shape for each layer before integrating.
+| Parameter   | Type   | Required | Description                                                                                  |
+| ----------- | ------ | -------- | -------------------------------------------------------------------------------------------- |
+| `layer`     | string | Yes      | `parcels`, `building_blocks`, `seismic_zones`, `floods`, `wildfire` or `country`.            |
+| `latitude`  | number | Yes      | Latitude (WGS 84).                                                                           |
+| `longitude` | number | Yes      | Longitude (WGS 84).                                                                          |
 
 ---
 
 ## Example request
 
 ```bash
-curl -X GET "https://pandora.ask-wire.com/api/layer-properties/?latitude=35.17&longitude=33.36&layer=floods" \
+curl -X GET "https://pandora.ask-wire.com/api/layer-properties/?latitude=37.9758797&longitude=23.7336036&layer=building_blocks" \
   -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status | Description                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------ |
+| `200`  | Layer fields. `{}` when the layer has nothing at the point.                                                  |
+| `400`  | Missing parameter, non-numeric coordinate or unsupported `layer`. See the error examples below.              |
+| `403`  | Missing or invalid Bearer token. The API returns `403`, not `401`.                                           |
+| `500`  | Upstream or unexpected error, for example `{"error": "An unexpected error occurred"}`. Built from the code; not triggered live. |
+
+All examples below are real responses for `37.9758797, 23.7336036` (Ermou 2, Athens).
+
+### `layer=parcels`
+
+| Field  | Type   | Description         |
+| ------ | ------ | ------------------- |
+| `kaek` | string | KAEK of the parcel. |
+
+```json
+{ "kaek": "050095846001" }
+```
+
+### `layer=building_blocks`
+
+Every field is optional and left out when the source has no value. In testing, `build_coef` was present in Heraklion but missing in Athens, and `max_height` was missing in Kifisia.
+
+| Field        | Type    | Description                                                         |
+| ------------ | ------- | ------------------------------------------------------------------- |
+| `valid`      | string  | Date the plan took effect (`DD/MM/YYYY`).                           |
+| `study`      | string  | Title of the town-planning study, in Greek.                         |
+| `pe_code`    | string  | Building zone (ΠΕ) code, or `-`.                                    |
+| `ot_number`  | string  | Building block (OT) number.                                         |
+| `ot_code`    | integer | Building block (OT) code.                                           |
+| `max_height` | number  | Maximum building height in metres.                                  |
+| `landuse`    | string  | Land use, in English.                                               |
+| `cov_ratio`  | string  | Coverage ratio. A number such as `4` or a free-text rule.           |
+| `build_coef` | string  | Building coefficient. A number such as `0.6` or a free-text rule.   |
+| `code_eslta` | integer | ESLTA area code.                                                    |
+| `dec_no`     | string  | Decision number.                                                    |
+| `dec_type`   | string  | Decision type, for example `Royal Decree`.                          |
+| `fek`        | string  | Government Gazette (FEK) reference.                                 |
+| `fek_file`   | string  | Link to the FEK PDF.                                                |
+
+```json
+{
+  "valid": "13/01/1936",
+  "study": "Περί μερικής αναθεωρήσεως του σχεδίου της πόλεως Αθηνών κατά την συνοικίαν Πλάκας",
+  "pe_code": "Δ",
+  "ot_number": "66077",
+  "max_height": 21.0,
+  "landuse": "Hyperlocal municipal center",
+  "fek_file": "http://epoleodomia.terra.gr/FEK/060658FT000053XXA-1936.pdf",
+  "code_eslta": 450100,
+  "cov_ratio": "4",
+  "ot_code": 48262,
+  "dec_no": "82915",
+  "dec_type": "Royal Decree",
+  "fek": "53/Α/1936-01-25"
+}
+```
+
+### `layer=seismic_zones`
+
+| Field       | Type   | Description                                                                  |
+| ----------- | ------ | ---------------------------------------------------------------------------- |
+| `zone_name` | string | Seismic hazard zone, in Greek. Values seen: `Χαμηλή` (low), `Μεσαία` (medium). |
+
+```json
+{ "zone_name": "Χαμηλή" }
+```
+
+### `layer=floods`
+
+| Field            | Type    | Description                                                         |
+| ---------------- | ------- | ------------------------------------------------------------------- |
+| `risk_indicator` | boolean | `true` when the point is inside a mapped flood zone. Always present. |
+
+```json
+{ "risk_indicator": true }
+```
+
+### `layer=wildfire`
+
+| Field  | Type   | Description                                       |
+| ------ | ------ | ------------------------------------------------- |
+| `risk` | string | Wildfire danger class. Value seen: `High`.        |
+
+```json
+{ "risk": "High" }
+```
+
+### `layer=country`
+
+| Field     | Type   | Description                                         |
+| --------- | ------ | --------------------------------------------------- |
+| `country` | string | Country name in English, for example `Greece`.      |
+
+```json
+{ "country": "Greece" }
+```
+
+### Error examples
+
+```json
+{ "error": "Missing required parameters: latitude, longitude, or layer" }
+```
+
+```json
+{ "error": "Invalid latitude or longitude format" }
+```
+
+```json
+{ "error": "Unsupported mapbox layer type. Supported types are: parcels, building_blocks, seismic_zones, floods, wildfire, country" }
 ```

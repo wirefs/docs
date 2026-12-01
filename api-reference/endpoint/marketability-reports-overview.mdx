@@ -1,0 +1,63 @@
+---
+title: "How marketability reports work"
+description: "How assets, marketability reports, report tasks and comparables relate, and how a report moves through its lifecycle."
+---
+
+A marketability report is a valuation and market analysis for one of your assets. You create it with one API call. The server then builds it in the background, and your team reviews it through a task.
+
+## How the objects relate
+
+| Object | What it is | How you reach it |
+| --- | --- | --- |
+| Asset | The property being valued. | `asset` on the report. |
+| Marketability report | Property details, AI-written descriptions, zoning, scores and points of interest. | [Get a marketability report](/api-reference/endpoint/marketability-report-get) |
+| Similarity report | The valuation inside the report: value and rent estimates, confidence scores and statistics. | `similarity_report` on the report. |
+| Comparables | The listings and transactions the valuation is based on. | [List comparables](/api-reference/endpoint/comps-list) with `similarity_report_id` |
+| Report task | The review workflow item: status, assignee, due date and activity log. | `marketability_report_task_id` on the report |
+| Static data | Market context texts and charts for the country, region and municipality. | `marketability_report_static_id` on the report |
+
+Each report has one task and one similarity report. An asset normally has one report. Send `force_recreate: true` to create another.
+
+<Note>
+  Report responses always return `similarity_report.comparables` as an empty array. Fetch comparables from `/api/comps/` instead.
+</Note>
+
+## Report lifecycle
+
+1. **Create.** [Create a marketability report](/api-reference/endpoint/marketability-report-create) charges one report credit, creates the report with status `created`, and creates its task with status `not_started`.
+2. **Generate.** A background workflow syncs the report with the asset, adds zoning data, and builds the similarity report and its comparables. It also adds points of interest and the static market data. In parallel, it writes the property, nearby amenities and market positioning texts with AI, and calculates the liquidity and hotness scores. Poll [Get a marketability report](/api-reference/endpoint/marketability-report-get) to follow progress.
+3. **Draft.** When generation finishes, the report status becomes `draft`, even if an AI text or score step failed. If the valuation step fails, the report stays `created`.
+4. **Review.** Your team edits the report and its comparables and moves the task through its statuses.
+5. **Approve.** Setting the task to `approved` sets the report to `completed`. It also permanently deletes the comparables that are neither selected nor visualised.
+
+For some partner integrations, the workflow approves the task automatically and sends the finished report to the partner.
+
+[Delete a marketability report](/api-reference/endpoint/marketability-report-delete) soft-deletes the report, its similarity report and its task. They disappear from the report and task endpoints.
+
+## Report statuses
+
+| Status | Meaning |
+| --- | --- |
+| `created` | The report exists. Generation is queued or running, or its valuation step failed. |
+| `draft` | Generation finished. The report is ready for review. |
+| `completed` | The report's task was approved. |
+| `discarded` | Defined in the model, but no API endpoint sets it. Deleting a report doesn't change its status. |
+
+## Task statuses
+
+| Status | What setting it does |
+| --- | --- |
+| `not_started` | Default for a new task. |
+| `in_progress` | Sets `started_at`. Moves a draft valuation order to in progress. |
+| `draft` | Nothing else. |
+| `ready_for_review` | Sets `review_ready_at`. |
+| `in_review` | Sets `review_started_at`. |
+| `approved` | Sets `approved_at` and `approver`, completes the report, and completes the valuation order once all its tasks are done. |
+| `on_hold` | Nothing else. |
+| `cancelled` | Nothing else. |
+
+The API doesn't enforce an order between task statuses. You can set any status at any time.
+
+## Who can see what
+
+Reports and tasks are limited to your client. Users who can't access all reports see only the reports they created, the ones assigned to them, and reports with no creator and no assignee. Requests for any other report or task return `404`.

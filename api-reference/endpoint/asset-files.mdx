@@ -1,0 +1,84 @@
+---
+title: "Attach files to a property"
+description: "Uploads one or more documents and attaches them to one of your managed properties."
+openapi: "POST /api/assets/{asset_id}/files/"
+---
+
+## Overview
+
+Attaches supporting documents, such as title deeds, floor plans or photos, to a property in your portfolio. To see what's attached, use [List a property's files](/api-reference/endpoint/list-asset-files). Attached files also appear in the property's `files` field.
+
+Send the request as `multipart/form-data`, with one `files` part per document.
+
+<Note>
+  This endpoint accepts `Authorization: Bearer` only, not the `Api-Token`
+  header.
+</Note>
+
+### File rules
+
+| Rule               | Limit                                                                 |
+| ------------------ | --------------------------------------------------------------------- |
+| File types         | PDF, DOCX, JPEG, PNG or ZIP. Both the extension and the part's content type must match. |
+| Extensions         | `.pdf`, `.docx`, `.jpg`, `.jpeg`, `.png`, `.zip`                      |
+| Size               | 25 MB per file.                                                       |
+| Files per request  | 10.                                                                   |
+| Files per property | 25 in total.                                                          |
+| File name          | Up to 255 characters, with no reserved characters (listed below).     |
+
+File names can't contain any of these characters: `<`, `>`, `:`, `"`, `/`, `\`, `?`, `*` or the pipe character.
+
+The server normalises each file name: it lowercases the extension and turns the rest into a URL-safe slug. For example, `Docs Test File.PDF` is stored as `docs-test-file.pdf`. If the property already has a file with the same normalised name, the upload replaces it instead of adding a second file.
+
+If any file breaks a rule, the request returns `400` and nothing is uploaded.
+
+---
+
+## Path parameters
+
+| Parameter  | Type    | Description                  |
+| ---------- | ------- | ---------------------------- |
+| `asset_id` | integer | Ask Wire ID of the property. |
+
+---
+
+## Request body
+
+| Field   | Type | Required | Description                                                   |
+| ------- | ---- | -------- | ------------------------------------------------------------- |
+| `files` | file | Yes      | A document to attach. Repeat the field for each file.         |
+
+A request with no `files` part returns `201` and attaches nothing.
+
+---
+
+## Example request
+
+```bash
+curl -X POST "https://pandora.ask-wire.com/api/assets/2036514/files/" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  --form 'files=@/path/to/docs-test-file.pdf;type=application/pdf'
+```
+
+---
+
+## Response
+
+| Status | Description                                                                                                                                       |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `201`  | The files were attached.                                                                                                                          |
+| `400`  | A file broke a rule, for example `{"error": "['File type not allowed. Allowed types are: .pdf, .docx, .jpg, .jpeg, .png, .zip']"}`.               |
+| `403`  | Missing or invalid credentials, or the property belongs to another organisation: `{"error": "You do not have permission to upload file for this asset."}`. |
+| `404`  | No property with this ID: `{"detail": "No Asset matches the given query."}`.                                                                      |
+
+The response doesn't include the new file IDs. Call [List a property's files](/api-reference/endpoint/list-asset-files) to get them. Example response from a live call:
+
+```json
+{
+  "status": "success"
+}
+```
+
+| Field    | Type   | Description         |
+| -------- | ------ | ------------------- |
+| `status` | string | Always `success`.   |

@@ -1,0 +1,208 @@
+---
+title: "Create a marketability report"
+description: "Creates a marketability report for an asset and starts generating it in the background."
+openapi: "POST /api/marketability-report/"
+---
+
+## Overview
+
+Creates a marketability report for one of your assets, or returns the report the asset already has. A new report:
+
+- uses one marketability report credit from your subscription,
+- starts with status `created`, together with a [report task](/api-reference/endpoint/marketability-report-task-get) in status `not_started`,
+- is then generated in the background: valuation and comparables, points of interest, zoning, market data, AI-written texts and scores.
+
+The response comes back straight away, before generation finishes. Poll [Get a marketability report](/api-reference/endpoint/marketability-report-get) until `status` is `draft`. See [How marketability reports work](/api-reference/endpoint/marketability-reports-overview#report-lifecycle) for the full lifecycle.
+
+<Warning>
+  If the asset already has a report and `force_recreate` is `false`, you get that report back with `200` and no new credit is used. The server still restarts generation for that report unless a run is already in progress. The run regenerates the AI texts and scores and ends by setting `status` back to `draft`, even for a `completed` report.
+</Warning>
+
+<Note>
+  This endpoint wasn't called live while writing this page, because creating a report uses a paid credit and starts AI generation. The request and response are documented from the server code.
+</Note>
+
+---
+
+## Request body
+
+Send JSON with exactly one of `asset_id`, `reference_id` or `asset_data`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `asset_id` | integer | One of three | ID of one of your assets. |
+| `reference_id` | string | One of three | Your `reference_id` for one of your assets. Max 255 characters. |
+| `asset_data` | object | One of three | Details for a new asset (see below). If your client already has an asset with the same `reference_id`, that asset is updated and used instead. |
+| `radius` | number | No | Comparables search radius in km, from `0.5` to `20`. Can't be combined with `polygon`. |
+| `polygon` | array | No | Comparables search area as `[longitude, latitude]` pairs. Needs at least four pairs, and the first and last must be equal. Can't be combined with `radius`. |
+| `force_recreate` | boolean | No | `true` creates a new report even if the asset has one, and uses a new credit. Default `false`. |
+| `notes` | string | No | Notes for the report. Must be valid HTML, for example `<p>Valuation for Q4</p>`. |
+
+If you send neither `radius` nor `polygon`, the server uses its default search area.
+
+### `asset_data`
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `address` | string | Yes | Full address. |
+| `property_type` | string | Yes | `Apartment`, `House`, `Field`, `Plot`, `Warehouse`, `Shop`, `Office`, `Storage`, `Retail`, `Right to Build`, `Parking space` or `Other`. |
+| `latitude`, `longitude` | number \| null | Yes | The keys are required; the values can be `null`. |
+| `reference_id` | string | No | Your reference for the asset. `ref_asset_id` is an alias; if you send both, they must match. |
+| `listing_type` | string | No | `sale`, `rent` or `sold`. |
+| `build_area`, `land_area`, `basement_area`, `covered_veranda_area`, `uncovered_veranda_area` | number | No | Areas in m². |
+| `construction_year`, `renovation_year` | integer | No | Years. |
+| `renovated`, `swimming_pool`, `road_access` | boolean | No | Features. |
+| `floor_number`, `building_floor_count`, `number_of_bedrooms`, `number_of_bathrooms`, `parking_space`, `storage_space` | integer | No | Counts. |
+| `condition`, `energy_class`, `view`, `right_of_ownership`, `heating_type`, `property_usage`, `seller` | string | No | Free text. |
+| `notes` | string | No | Must be valid HTML. |
+| `registration_number`, `registration_block` | string | No | Land registry identifiers. |
+| `registration_codes` | array of strings | No | Registration codes. |
+
+The server sets the new asset's `client_id` to your client.
+
+---
+
+## Example request
+
+```bash
+curl -X POST "https://pandora.ask-wire.com/api/marketability-report/" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"asset_id": 2036472, "radius": 2, "notes": "<p>Docs Test report</p>"}'
+```
+
+---
+
+## Response
+
+| Status | When |
+| --- | --- |
+| `201 Created` | A new report was created. |
+| `200 OK` | The asset already has a report and `force_recreate` is `false`. The body is that report. |
+| `400 Bad Request` | Invalid body. Examples: `{"asset_identification_error": ["One of 'asset_id', 'reference_id', or 'asset_data' must be provided."]}`, `{"detail": ["Cannot specify both 'radius' and 'polygon'."]}`, `{"notes": ["Content must be valid HTML."]}`. |
+| `403 Forbidden` | Missing or invalid token (`{"detail": "Invalid token"}`), or your subscription has no report credits left (`{"error": "..."}`). |
+| `404 Not Found` | No asset with that `asset_id` or `reference_id` in your client: `{"error": "Asset not found or invalid."}`. |
+
+The body has the same fields as [Get a marketability report](/api-reference/endpoint/marketability-report-get#response-fields), except that `asset` is the asset ID. On a new report, `similarity_report` is normally `null`, `points_of_interest` is empty and the scores are `null`, because generation hasn't run yet.
+
+Example built from the response schema and the server code, not from a live call:
+
+```json
+{
+  "id": 10545,
+  "similarity_report": null,
+  "points_of_interest": [],
+  "property_description": {
+    "en": null,
+    "el": null
+  },
+  "neighborhood_description": {
+    "en": null,
+    "el": null
+  },
+  "nearest_pois_description": {},
+  "ref_asset_id": "DOCS-TEST-001",
+  "property_build_area": "289.00",
+  "property_basement_area": null,
+  "property_land_area": "1428.00",
+  "property_covered_veranda_area": "50.00",
+  "property_uncovered_veranda_area": "20.00",
+  "zoning_building_block_no": null,
+  "zoning_planning_zone_domain": null,
+  "zoning_building_coefficient": null,
+  "zoning_coverage_ratio": null,
+  "zoning_max_height": null,
+  "zoning_max_no_of_floors": null,
+  "zoning_land_use": null,
+  "zoning_fek": null,
+  "zoning_fek_file": null,
+  "zoning_valid_date": null,
+  "zoning_study_title": null,
+  "zoning_pe_code": null,
+  "zoning_decision_type": null,
+  "zoning_decision_no": null,
+  "zoning_name": null,
+  "pricing_liquidity_score": null,
+  "marketability_report_static_id": null,
+  "marketability_report_task_id": 10483,
+  "region": {
+    "id": 2137,
+    "name_en": "Larnaka",
+    "name_gr": "Λάρνακα"
+  },
+  "regional_unit": null,
+  "municipality": {
+    "id": 2432,
+    "name_en": "Aradippou, Aradippou",
+    "name_gr": "Αραδίππου, Αραδίππου"
+  },
+  "municipal_unit": {
+    "id": 2613,
+    "name_en": "Agios Fanourios",
+    "name_gr": "Άγιος Φανούριος"
+  },
+  "neighborhood": null,
+  "report_section_status": {
+    "executive_summary": true,
+    "economy_overview": true,
+    "real_estate_market_overview": true,
+    "country_analysis": true,
+    "regional_analysis": true,
+    "municipal_analysis": true,
+    "neighbourhood_analysis": true,
+    "local_market_dynamics": true,
+    "adjacent_area_comparison": true,
+    "market_dynamics": true,
+    "property": true,
+    "local_amenities": true,
+    "property_description": true,
+    "urban_planning_and_zoning": true,
+    "opinion_of_value": true,
+    "market_liquidity_assessment": true,
+    "opinion_of_rent": true
+  },
+  "owner": "Example Client",
+  "asset": 2036472,
+  "deleted": false,
+  "notes": "<p>Docs Test report</p>",
+  "created_at": "2026-12-01T09:00:00.000000Z",
+  "modified_at": "2026-12-01T09:00:00.000000Z",
+  "reference_id": "DOCS-TEST-001",
+  "version": "",
+  "status": "created",
+  "created_by": "00000000-0000-0000-0000-000000000001",
+  "client_id": "cln-xxxxxxxxx",
+  "property_address": "Docs Test Street 1, 7103 Aradippou, Cyprus",
+  "latitude": 34.95,
+  "longitude": 33.59,
+  "map_url": null,
+  "property_type": "House",
+  "property_usage": "TWO STOREYED RESIDENCE",
+  "portfolio": null,
+  "property_construction_year": 2007,
+  "property_renovation_year": 2019,
+  "property_number_of_bedrooms": 6,
+  "property_number_of_bathrooms": null,
+  "property_parking_space": null,
+  "property_storage_space": null,
+  "property_garden": null,
+  "property_heating_type": null,
+  "property_cooling_type": null,
+  "property_swimming_pool": false,
+  "property_condition": "good",
+  "property_occupancy": null,
+  "property_security": null,
+  "property_notes": null,
+  "property_floor_number": "0",
+  "property_building_floor_count": 2,
+  "property_energy_class": null,
+  "property_right_of_ownership": null,
+  "property_renovated": true,
+  "property_view": null,
+  "property_registration_codes": [],
+  "property_sub_assets": [],
+  "zoning_data": {},
+  "pricing_hotness_score": null,
+  "market_positioning_analysis": {}
+}
+```

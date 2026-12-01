@@ -1,0 +1,302 @@
+---
+title: "Update a similarity report"
+description: "Changes a similarity report's weights, comparable filters or search area, and recalculates it."
+openapi: "PATCH /api/similarity-report/{id}/"
+---
+
+## Overview
+
+Partially updates a similarity report and returns the recalculated report, the same shape as [Get a similarity report](/api-reference/endpoint/similarity-report-get#response-fields).
+
+What happens depends on the fields you send:
+
+- **Weights, `radius` or `polygon`**: the report is fully recalculated, including a new search for comparables.
+- **Listing kinds or percentage ranges**: the existing comparables are refiltered. The top 10 remaining comparables per kind (by similarity) become the selected comparables, and the values are recalculated.
+
+The `initial_*` fields keep the values from the first calculation, so you can compare before and after.
+
+Only `PATCH` is supported. `PUT` returns `405 Method Not Allowed`.
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Required | Description           |
+| --------- | ------- | -------- | --------------------- |
+| `id`      | integer | Yes      | Similarity report ID. |
+
+---
+
+## Request body
+
+All fields are optional. Any other field returns `400`, for example `{"non_field_errors": ["Fields {'property_address'} cannot be updated."]}`.
+
+| Field                      | Type     | Required | Description                                                                                                   |
+| -------------------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| `location_weight`          | number   | No       | Weight for location.                                                                                          |
+| `date_weight`              | number   | No       | Weight for listing or transaction date.                                                                       |
+| `build_area_weight`        | number   | No       | Weight for built area.                                                                                        |
+| `construction_year_weight` | number   | No       | Weight for construction year.                                                                                 |
+| `floor_number_weight`      | number   | No       | Weight for floor.                                                                                             |
+| `land_area_weight`         | number   | No       | Weight for land area.                                                                                         |
+| `road_access_weight`       | number   | No       | Weight for road access.                                                                                       |
+| `zone_weight`              | number   | No       | Weight for planning zone.                                                                                     |
+| `sale_listing_kinds`       | string[] | No       | Listing kinds to keep in the sale comparables pool.                                                           |
+| `rent_listing_kinds`       | string[] | No       | Listing kinds to keep in the rent comparables pool.                                                           |
+| `sale_percentage_ranges`   | string[] | No       | Similarity bands to keep in the sale pool.                                                                    |
+| `rent_percentage_ranges`   | string[] | No       | Similarity bands to keep in the rent pool.                                                                    |
+| `radius`                   | number   | No       | New search radius in km, from `0.5` to `20`.                                                                  |
+| `polygon`                  | array    | No       | New search area as `[longitude, latitude]` pairs. At least 4 pairs, closed (first pair equals last), up to 1200 km². |
+| `listing_kinds`            | string[] | No       | Deprecated. Applied to both `sale_listing_kinds` and `rent_listing_kinds` when you don't send those.          |
+| `percentage_ranges`        | string[] | No       | Deprecated. Applied to both `sale_percentage_ranges` and `rent_percentage_ranges` when you don't send those. |
+
+Listing kinds are `sale`, `reo`, `foreclosure`, `sold_foreclosure`, `rent`, `transactions` and `open_market`. Similarity bands are `above_90` (above 90%), `eighty_to_ninety`, `seventy_to_eighty`, `sixty_to_seventy`, `fifty_to_sixty` and `below_50`.
+
+New reports start with these listing kinds:
+
+| Country | `sale_listing_kinds`                                     | `rent_listing_kinds`  |
+| ------- | -------------------------------------------------------- | --------------------- |
+| Greece  | `reo`, `foreclosure`, `sold_foreclosure`, `open_market`  | `open_market`, `reo`  |
+| Cyprus  | `transactions`, `open_market`                            | `open_market`         |
+
+### Weight rule
+
+After your changes are applied, the eight weights above must add up to exactly `1`. The check uses the report's current value for every weight you don't send, and it runs on every request, even one that only changes listing kinds. If the sum is off, the API returns `400 {"non_field_errors": ["Sum of all weights must be equal to 1."]}`.
+
+`building_floor_count_weight` isn't part of the sum and can't be changed.
+
+<Note>
+  Behaviour that differs from the field descriptions, from the code:
+
+  - The schema says `listing_kinds` "will be used as `sale_listing_kinds`". In
+    practice it fills both `sale_listing_kinds` and `rent_listing_kinds`.
+  - The schema says `radius` can't be combined with `polygon`. The update
+    accepts both, and `radius` wins.
+  - A polygon larger than 1200 km² is rejected, but the error message says
+    "max allowed: 20 km²".
+</Note>
+
+---
+
+## Example request
+
+```bash
+curl -X PATCH "https://pandora.ask-wire.com/api/similarity-report/16158/" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"location_weight": 0.4, "date_weight": 0.2}'
+```
+
+This works for a report whose other weights are `build_area_weight` `0.25` and `construction_year_weight` `0.15`, with the rest at `0`: the new sum is `0.4 + 0.2 + 0.25 + 0.15 = 1`.
+
+---
+
+## Response
+
+| Status                     | Description                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `200 OK`                   | The updated, recalculated report.                                                                            |
+| `400 Bad Request`          | Unknown field, weights not summing to 1, invalid listing kind or band, or invalid `radius` or `polygon`.     |
+| `403 Forbidden`            | The report belongs to another organisation: `{"error": "You do not have permission to update this similarity report."}`. Also returned for a missing or invalid token (`detail` body), and when your subscription doesn't cover the asset's country (`{"error": "Access context could not be resolved for this request."}`). |
+| `404 Not Found`            | No report with this ID exists: `{"detail": "No SimilarityReport matches the given query."}`.                 |
+| `405 Method Not Allowed`   | You used `PUT`.                                                                                              |
+
+<Note>
+  For another organisation's report, `PATCH` returns `403`, while
+  [Get a similarity report](/api-reference/endpoint/similarity-report-get)
+  returns `404` for the same ID.
+</Note>
+
+### Example response
+
+<Note>
+  Example built from the response schema. This endpoint wasn't called live, to
+  avoid changing an existing production report. It shows the report from the
+  get example after the request above, with `statistics` shortened. The
+  recalculated values would also change.
+</Note>
+
+```json
+{
+  "id": 16158,
+  "comparables": [],
+  "adjacent_municipalities_pricing": [],
+  "adjusted_price": "560631.0306",
+  "adjusted_price_sqm": "1939.8998",
+  "rental_adjusted_price_sqm": "9.3672",
+  "adjusted_rental_price": "2707.1182",
+  "adjusted_rental_yield": "0.0579",
+  "average_similarity": "0.88",
+  "sale_confidence_score": 0.87,
+  "rent_confidence_score": 0.71,
+  "price_range": [
+    504567.927576,
+    616694.133704
+  ],
+  "price_sqm_range": [
+    1745.909784,
+    2133.889736
+  ],
+  "run_configuration": {
+    "radius": 2
+  },
+  "rental_price_range": [
+    2436.4063791000003,
+    2977.8300189000006
+  ],
+  "rental_price_sqm_range": [
+    8.4304719,
+    10.303910100000001
+  ],
+  "rental_yield_range": [
+    4.74,
+    7.08
+  ],
+  "statistics": {
+    "sale_stats": {
+      "total": {
+        "Listings": "Aggregate Totals",
+        "Total_Comps": 315,
+        "greater_than_90": 2,
+        "from_80_to_90": 16,
+        "from_70_to_80": 40,
+        "from_60_to_70": 141,
+        "from_50_to_60": 116,
+        "less_than_50": 0
+      },
+      "transaction": {
+        "Listings": "Transaction",
+        "Total_Comps": 30,
+        "greater_than_90": 1,
+        "from_80_to_90": 2,
+        "from_70_to_80": 2,
+        "from_60_to_70": 12,
+        "from_50_to_60": 13,
+        "less_than_50": 0
+      }
+    },
+    "rent_stats": {
+      "total": {
+        "Listings": "Aggregate Totals",
+        "Total_Comps": 106,
+        "greater_than_90": 0,
+        "from_80_to_90": 4,
+        "from_70_to_80": 13,
+        "from_60_to_70": 46,
+        "from_50_to_60": 43,
+        "less_than_50": 0
+      }
+    }
+  },
+  "sale_selected_comparables_count": 10,
+  "sale_visualised_comparables_count": 10,
+  "rent_selected_comparables_count": 10,
+  "rent_visualised_comparables_count": 10,
+  "initial_sale_comparables_count": 10,
+  "initial_sale_visualised_comparables_count": 10,
+  "initial_rent_comparables_count": 10,
+  "initial_rent_visualised_comparables_count": 10,
+  "initial_price_sqm_range": [
+    1745.909784,
+    2133.889736
+  ],
+  "initial_price_range": [
+    504567.927576,
+    616694.133704
+  ],
+  "initial_adjusted_price": 560631.03064,
+  "initial_adjusted_rental_price": 2707.118199,
+  "initial_adjusted_rental_yield": 0.05794438162103798,
+  "initial_average_similarity": 0.8782500000000001,
+  "initial_rent_confidence_score": 0.71,
+  "initial_sale_confidence_score": 0.87,
+  "initial_rental_price_sqm_range": [
+    8.4304719,
+    10.303910100000001
+  ],
+  "initial_rental_price_range": [
+    2436.4063791000003,
+    2977.8300189000006
+  ],
+  "initial_location_weight": 0.35,
+  "initial_date_weight": 0.25,
+  "initial_build_area_weight": 0.25,
+  "initial_land_area_weight": 0.0,
+  "initial_construction_year_weight": 0.15,
+  "initial_floor_number_weight": 0.0,
+  "initial_rental_yield_range": [
+    4.74,
+    7.08
+  ],
+  "listing_kinds": [
+    "transactions",
+    "open_market"
+  ],
+  "sale_listing_kinds": [
+    "transactions"
+  ],
+  "rent_listing_kinds": [
+    "open_market"
+  ],
+  "percentage_ranges": [
+    "above_90",
+    "eighty_to_ninety",
+    "seventy_to_eighty",
+    "sixty_to_seventy",
+    "fifty_to_sixty",
+    "below_50"
+  ],
+  "sale_percentage_ranges": [
+    "above_90",
+    "eighty_to_ninety",
+    "seventy_to_eighty",
+    "sixty_to_seventy",
+    "fifty_to_sixty",
+    "below_50"
+  ],
+  "rent_percentage_ranges": [
+    "above_90",
+    "eighty_to_ninety",
+    "seventy_to_eighty",
+    "sixty_to_seventy",
+    "fifty_to_sixty",
+    "below_50"
+  ],
+  "deleted": false,
+  "created_at": "2026-12-01T08:46:56.628334Z",
+  "modified_at": "2026-12-01T14:00:00.000000Z",
+  "owner": null,
+  "client_id": "cln-EXAMPLE01",
+  "kind": "sale",
+  "version": "1.0",
+  "status": "completed",
+  "property_address": "Docs Test Street 1, 7100 Aradippou, Cyprus",
+  "latitude": 34.952,
+  "longitude": 33.589,
+  "property_type": "House",
+  "property_build_area": 289.0,
+  "property_land_area": 1428.0,
+  "property_construction_year": 2007,
+  "property_floor_number": 0,
+  "property_building_floor_count": 2,
+  "objective_value": 0.0,
+  "renovation_year": 2019,
+  "location_weight": 0.4,
+  "date_weight": 0.2,
+  "build_area_weight": 0.25,
+  "construction_year_weight": 0.15,
+  "floor_number_weight": 0.0,
+  "land_area_weight": 0.0,
+  "building_floor_count_weight": 0.0,
+  "road_access_weight": 0.0,
+  "zone_weight": 0.0,
+  "road_access": false,
+  "asset": 2000001,
+  "marketability_report": 10001,
+  "region": 2137,
+  "regional_unit": null,
+  "municipality": 2432,
+  "municipal_unit": 2613,
+  "neighborhood": null
+}
+```

@@ -1,0 +1,143 @@
+---
+title: "Get a comparable"
+description: "Returns one comparable listing or transaction by ID."
+openapi: "GET /api/comps/{id}/"
+---
+
+## Overview
+
+Returns a single comparable by ID. Unlike [List comparables](/api-reference/endpoint/comps-list), this also returns comparables that were removed from the pool (`in_pool: false`).
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description    |
+| --------- | ------- | -------------- |
+| `id`      | integer | Comparable ID. |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/comps/9568501/" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status | When |
+| --- | --- |
+| `200 OK` | Success. |
+| `403 Forbidden` | Missing or invalid token: `{"detail": "Invalid token"}`. |
+| `404 Not Found` | No comparable with that ID: `{"detail": "No Comparable matches the given query."}`. |
+
+### Response fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | integer | Comparable ID. |
+| `similarity_report` | integer \| null | Similarity report the comparable belongs to. |
+| `kind` | string | `sale` or `rent`. |
+| `listing_kind` | string \| null | Source: `transactions`, `open_market`, `sale`, `rent`, `reo`, `foreclosure` or `sold_foreclosure`. |
+| `listing_id` | string \| null | Source listing or transaction ID. |
+| `transaction_similar_id` | string \| null | Transaction ID, for transaction comparables. |
+| `transaction_kind` | string \| null | `cos` or `sale`, for transaction comparables. |
+| `similarity` | number | Similarity to the subject property, from 0 to 1. |
+| `selected` | boolean | Used in the valuation. |
+| `visualised` | boolean | Shown in the exported report. |
+| `in_pool` | boolean | Part of the comparables pool. |
+| `price` | string \| null | Price, as a decimal string with four decimals. |
+| `price_sqm` | string \| null | Price per m², as a decimal string. |
+| `build_area`, `land_area` | number \| null | Areas in m². |
+| `construction_year`, `number_of_bedrooms`, `number_of_bathrooms`, `floor_number`, `building_floor_count` | integer \| null | Property details. |
+| `renovated`, `garage` | boolean \| null | Features. |
+| `property_type` | string \| null | For example `House`. |
+| `address`, `latitude`, `longitude` | | Location. `address` is often `null`. |
+| `listing_url`, `images`, `source` | | Listing link, image URLs and source name, when available. |
+| `posted_at` | string \| null | First-seen date for listings; transaction date for transactions. |
+| `transaction_date` | string \| null | Transaction date. |
+| `cadastral_data` | object \| null | Cadastral and zoning details, mainly for Cyprus transactions: `zone_data`, `parcel_data`, registration and transaction dates. Can be `{}`. |
+| `location_percentage`, `size_percentage`, `floor_percentage`, `age_percentage`, `source_percentage`, `condition_percentage`, `quality_traits_percentage`, `key_features_percentage` | number | Adjustment factors. `1.0` means no adjustment. |
+| `weight_percentage` | number \| null | Weight in the valuation. Selected comparables of one kind add up to `1`. |
+| `adjusted_price_sqm` | number \| null | `price_sqm` multiplied by all adjustment factors. |
+| `weighted_adjusted_price_sqm` | number \| null | `adjusted_price_sqm` multiplied by `weight_percentage`. |
+| `deleted`, `created_at`, `modified_at` | | Housekeeping fields. |
+
+### Example response
+
+Example from a live call (a Cyprus transaction comparable):
+
+```json
+{
+  "id": 9568501,
+  "location_percentage": 1.0,
+  "size_percentage": 1.0,
+  "floor_percentage": 1.0,
+  "age_percentage": 1.0,
+  "source_percentage": 1.0,
+  "condition_percentage": 1.0,
+  "quality_traits_percentage": 1.0,
+  "key_features_percentage": 1.0,
+  "weight_percentage": 0.1,
+  "images": null,
+  "adjusted_price_sqm": 2184.0,
+  "weighted_adjusted_price_sqm": 218.4,
+  "deleted": false,
+  "created_at": "2026-12-01T13:10:22.051698Z",
+  "modified_at": "2026-12-01T13:10:26.336401Z",
+  "build_area": 289.0,
+  "land_area": 616.0,
+  "price": "640000.0000",
+  "price_sqm": "2184.0000",
+  "address": null,
+  "construction_year": 2008,
+  "number_of_bedrooms": null,
+  "number_of_bathrooms": null,
+  "listing_url": null,
+  "source": null,
+  "listing_id": "txn-SEUwyfjUx",
+  "listing_kind": "transactions",
+  "transaction_similar_id": "txn-SEUwyfjUx",
+  "transaction_kind": "cos",
+  "similarity": 0.9475,
+  "visualised": true,
+  "selected": true,
+  "kind": "sale",
+  "latitude": 34.9447159852054,
+  "longitude": 33.58301305105206,
+  "posted_at": "2026-10-27T00:00:00Z",
+  "floor_number": null,
+  "renovated": null,
+  "building_floor_count": null,
+  "garage": null,
+  "property_type": "House",
+  "in_pool": true,
+  "transaction_date": "2026-10-27T00:00:00Z",
+  "cadastral_data": {
+    "zone_data": {
+      "name": "Κα5",
+      "building_ratio": 1.0,
+      "classification": "residential",
+      "coverage_ratio": 0.5,
+      "max_building_floors": 3,
+      "max_building_height": 13.5,
+      "parcel_assignment_percentage": 1.0
+    },
+    "parcel_data": {
+      "plan": "47W1",
+      "plot": "1065",
+      "sheet": "40"
+    },
+    "registration_block": "0",
+    "registration_number": "5844",
+    "transaction_agreement_date": "2026-10-27T00:00:00+00:00",
+    "transaction_acceptance_date": "2026-10-30T00:00:00+00:00",
+    "transaction_first_seen_at_date": "2026-10-27T00:00:00+00:00"
+  },
+  "similarity_report": 16158
+}
+```

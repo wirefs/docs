@@ -1,0 +1,386 @@
+---
+title: "Get a marketability report"
+description: "Returns one marketability report with its valuation, points of interest and full asset."
+openapi: "GET /api/marketability-report/{id}/"
+---
+
+## Overview
+
+Returns a single marketability report by ID. The response includes the similarity report (the valuation), the report's points of interest, and the full `asset` object.
+
+The report's comparables aren't included: `similarity_report.comparables` is always `[]`. Use [List comparables](/api-reference/endpoint/comps-list) with `similarity_report_id` set to `similarity_report.id`. For the market context texts, call [Get marketability report static data](/api-reference/endpoint/marketability-report-static) with `marketability_report_static_id`.
+
+---
+
+## Path parameters
+
+| Parameter | Type    | Description |
+| --------- | ------- | ----------- |
+| `id`      | integer | Report ID.  |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/marketability-report/10544/" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status | When |
+| --- | --- |
+| `200 OK` | Success. |
+| `403 Forbidden` | Missing or invalid token: `{"detail": "Invalid token"}`. |
+| `404 Not Found` | The report doesn't exist, was deleted, or isn't visible to you: `{"detail": "No MarketabilityReport matches the given query."}`. |
+
+### Response fields
+
+Decimal values such as `property_build_area` and `pricing_liquidity_score` are returned as strings, for example `"289.00"`.
+
+#### Identity and status
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | integer | Report ID. |
+| `status` | string | `created`, `draft`, `completed` or `discarded`. See [report statuses](/api-reference/endpoint/marketability-reports-overview#report-statuses). |
+| `asset` | object | The full asset. See [Get a managed property](/api-reference/endpoint/get-asset#response-fields). In list, create and update responses, this is the asset ID instead. |
+| `reference_id`, `ref_asset_id` | string \| null | Your reference for the asset. Both fields hold the same value. |
+| `marketability_report_task_id` | integer \| null | ID of the report's [task](/api-reference/endpoint/marketability-report-task-get). |
+| `marketability_report_static_id` | integer \| null | ID for [static data](/api-reference/endpoint/marketability-report-static). `null` until generation adds it. |
+| `owner` | string \| null | Name of the client that owns the report. |
+| `client_id` | string \| null | ID of that client. |
+| `created_by` | string \| null | ID of the user who created the report. |
+| `version` | string | Report version. Often empty. |
+| `notes` | string \| null | HTML notes added at creation. |
+| `deleted`, `created_at`, `modified_at` | | Housekeeping fields. |
+
+#### Property and location
+
+The `property_*` fields are a copy of the asset's details taken when the report was created or last regenerated: `property_address`, `property_type`, `property_usage`, `property_build_area`, `property_land_area`, `property_basement_area`, `property_covered_veranda_area`, `property_uncovered_veranda_area`, `property_construction_year`, `property_renovation_year`, `property_renovated`, `property_floor_number`, `property_building_floor_count`, `property_number_of_bedrooms`, `property_number_of_bathrooms`, `property_condition`, `property_energy_class`, `property_heating_type`, `property_cooling_type`, `property_parking_space`, `property_storage_space`, `property_garden`, `property_swimming_pool`, `property_view`, `property_right_of_ownership`, `property_occupancy`, `property_security`, `property_notes`, `property_registration_codes` and `property_sub_assets`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `latitude`, `longitude` | number | Report location. |
+| `region`, `regional_unit`, `municipality`, `municipal_unit`, `neighborhood` | object \| null | `{id, name_en, name_gr}`. |
+| `portfolio` | string \| null | Portfolio name. |
+| `map_url` | string \| null | Map URL. |
+
+#### Generated content
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `property_description` | object | AI-written property description, as `{en, el}`. |
+| `nearest_pois_description` | object | AI-written summary of nearby amenities, as `{en, el}`. |
+| `neighborhood_description` | object | Neighbourhood text, as `{en, el}`. Often `{}`. |
+| `market_positioning_analysis` | object | Where the property sits in the local price band, as `{en, el}`. |
+| `points_of_interest` | array | Nearby POIs: `id`, `name` (`{en, el}`), `distance` (km, as a string), `latitude`, `longitude`, `place_type` and `selected`. |
+| `pricing_liquidity_score` | string \| null | Liquidity score, as a decimal string. |
+| `pricing_hotness_score` | integer \| null | Hotness score. |
+| `report_section_status` | object | Seventeen booleans that switch report sections on or off, such as `executive_summary` and `opinion_of_rent`. |
+
+#### Zoning
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `zoning_data` | object \| null | Raw zoning data. Greek reports hold planning fields; Cyprus reports hold `zone_assignments`. |
+| `zoning_coverage_ratio`, `zoning_max_height`, `zoning_max_no_of_floors`, `zoning_name` | | Read from `zoning_data` for both countries. |
+| `zoning_building_block_no`, `zoning_building_coefficient`, `zoning_land_use`, `zoning_planning_zone_domain`, `zoning_fek`, `zoning_fek_file`, `zoning_valid_date`, `zoning_study_title`, `zoning_pe_code`, `zoning_decision_type`, `zoning_decision_no` | string \| null | Greece only. `null` for Cyprus reports. |
+
+#### `similarity_report`
+
+`null` until generation creates it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | integer | Similarity report ID. Use it to [list the comparables](/api-reference/endpoint/comps-list). |
+| `kind`, `status`, `version` | string | Similarity report metadata. |
+| `adjusted_price` | number \| null | Opinion of value. |
+| `adjusted_price_sqm` | string \| null | Opinion of value per m². |
+| `price_range`, `price_sqm_range` | array \| null | `[low, high]` sale price and price per m². |
+| `adjusted_rental_price`, `rental_adjusted_price_sqm` | string \| null | Opinion of monthly rent, total and per m². |
+| `rental_price_range`, `rental_price_sqm_range` | array \| null | `[low, high]` rent and rent per m². |
+| `adjusted_rental_yield` | string \| null | Gross yield as a fraction: `"0.0579"` is 5.79%. |
+| `rental_yield_range` | array \| null | `[low, high]` yield in percent. |
+| `sale_confidence_score`, `rent_confidence_score` | number \| null | Confidence scores from 0 to 1. |
+| `average_similarity` | string \| null | Average similarity of the selected comparables. |
+| `run_configuration` | object \| null | Search area used, for example `{"radius": 2}` in km. |
+| `*_weight` | number | Weights of each criterion in the similarity score: `location_weight`, `date_weight`, `build_area_weight`, `land_area_weight`, `construction_year_weight`, `floor_number_weight` and `zone_weight`. |
+| `sale_selected_comparables_count`, `rent_selected_comparables_count`, `sale_visualised_comparables_count`, `rent_visualised_comparables_count` | integer | Comparable counts. |
+| `sale_listing_kinds`, `rent_listing_kinds` | array | Listing sources used, for example `transactions` or `open_market`. `listing_kinds` is a deprecated copy of `sale_listing_kinds`. |
+| `sale_percentage_ranges`, `rent_percentage_ranges` | array | Similarity bands included, such as `above_90`. `percentage_ranges` is deprecated. |
+| `statistics` | object | Comparable counts per similarity band, in `sale_stats` and `rent_stats`, split into `total`, `open_market`, `transaction` and other sources present. |
+| `adjacent_municipalities_pricing` | array | `{municipality, avg_price_sqm}` for neighbouring municipalities. Often empty. |
+| `initial_*` | | The same values as calculated by the first automatic run, before anyone edited the comparables. |
+| `comparables` | array | Always empty here. |
+
+### Example response
+
+Example from a live call, anonymised. Cut for length: the asset object (shown with a selection of fields), `points_of_interest` (one of ten), `statistics` (totals only), the `initial_*` fields of `similarity_report`, and long texts (ending in `…`).
+
+```json
+{
+  "id": 10544,
+  "similarity_report": {
+    "id": 16158,
+    "created_at": "2026-12-01T08:46:56.628334Z",
+    "modified_at": "2026-12-01T13:10:27.424048Z",
+    "asset": 2036472,
+    "client_id": "cln-xxxxxxxxx",
+    "kind": "sale",
+    "version": "1.0",
+    "status": "completed",
+    "property_address": "Docs Test Street 1, 7103 Aradippou, Cyprus",
+    "property_type": "House",
+    "property_build_area": 289.0,
+    "property_construction_year": 2007,
+    "property_floor_number": 0,
+    "objective_value": 0.0,
+    "location_weight": 0.35,
+    "date_weight": 0.25,
+    "land_area_weight": 0.0,
+    "build_area_weight": 0.25,
+    "zone_weight": 0.0,
+    "construction_year_weight": 0.15,
+    "floor_number_weight": 0.0,
+    "adjacent_municipalities_pricing": [],
+    "price_range": [504567.927576, 616694.133704],
+    "price_sqm_range": [1745.909784, 2133.889736],
+    "rental_price_range": [2436.4063791000003, 2977.8300189000006],
+    "rental_price_sqm_range": [8.4304719, 10.303910100000001],
+    "rental_yield_range": [4.74, 7.08],
+    "statistics": {
+      "sale_stats": {
+        "total": {
+          "Listings": "Aggregate Totals",
+          "Total_Comps": 315,
+          "greater_than_90": 2,
+          "from_80_to_90": 16,
+          "from_70_to_80": 40,
+          "from_60_to_70": 141,
+          "from_50_to_60": 116,
+          "less_than_50": 0
+        }
+      },
+      "rent_stats": {
+        "total": {
+          "Listings": "Aggregate Totals",
+          "Total_Comps": 106,
+          "greater_than_90": 0,
+          "from_80_to_90": 4,
+          "from_70_to_80": 13,
+          "from_60_to_70": 46,
+          "from_50_to_60": 43,
+          "less_than_50": 0
+        }
+      }
+    },
+    "adjusted_price": 560631.03064,
+    "average_similarity": "0.88",
+    "run_configuration": {
+      "radius": 2
+    },
+    "sale_confidence_score": 0.87,
+    "rent_confidence_score": 0.71,
+    "adjusted_rental_price": "2707.1182",
+    "adjusted_rental_yield": "0.0579",
+    "adjusted_price_sqm": "1939.8998",
+    "rental_adjusted_price_sqm": "9.3672",
+    "comparables": [],
+    "sale_selected_comparables_count": 10,
+    "sale_visualised_comparables_count": 10,
+    "rent_selected_comparables_count": 10,
+    "rent_visualised_comparables_count": 10,
+    "listing_kinds": ["transactions", "open_market"],
+    "sale_listing_kinds": ["transactions"],
+    "rent_listing_kinds": ["open_market"],
+    "percentage_ranges": ["above_90", "eighty_to_ninety", "seventy_to_eighty", "sixty_to_seventy", "fifty_to_sixty", "below_50"],
+    "sale_percentage_ranges": ["above_90", "eighty_to_ninety", "seventy_to_eighty", "sixty_to_seventy", "fifty_to_sixty", "below_50"],
+    "rent_percentage_ranges": ["above_90", "eighty_to_ninety", "seventy_to_eighty", "sixty_to_seventy", "fifty_to_sixty", "below_50"]
+  },
+  "points_of_interest": [
+    {
+      "name": {
+        "en": "Yperagora Spyros",
+        "el": "Υπεραγορά Σπύρος"
+      },
+      "distance": "0.87",
+      "latitude": 34.95105059999999,
+      "longitude": 33.5795872,
+      "place_type": "supermarket",
+      "selected": true,
+      "id": 147682
+    }
+  ],
+  "property_description": {
+    "en": "Located at Docs Test Street 1, 7103 Aradippou (Larnaca), this freehold house occupies a land area of 1428m² and has a built area of 289m²…",
+    "el": "Το ακίνητο βρίσκεται στη διεύθυνση Docs Test Street 1, Αραδίππου 7103 (Λάρνακα), και είναι ιδιόκτητη κατοικία με οικόπεδο 1428m²…"
+  },
+  "neighborhood_description": {},
+  "nearest_pois_description": {
+    "en": "The property sits within a mixed residential area with local retail and schools…",
+    "el": "Το ακίνητο βρίσκεται σε μια μεικτή κατοικημένη περιοχή με τοπικά καταστήματα και σχολεία…"
+  },
+  "ref_asset_id": "DOCS-TEST-001",
+  "property_build_area": "289.00",
+  "property_basement_area": null,
+  "property_land_area": "1428.00",
+  "property_covered_veranda_area": "50.00",
+  "property_uncovered_veranda_area": "20.00",
+  "zoning_building_block_no": null,
+  "zoning_planning_zone_domain": null,
+  "zoning_building_coefficient": null,
+  "zoning_coverage_ratio": "0.5",
+  "zoning_max_height": 13.5,
+  "zoning_max_no_of_floors": 3,
+  "zoning_land_use": null,
+  "zoning_fek": null,
+  "zoning_fek_file": null,
+  "zoning_valid_date": null,
+  "zoning_study_title": null,
+  "zoning_pe_code": null,
+  "zoning_decision_type": null,
+  "zoning_decision_no": null,
+  "zoning_name": "Κα5",
+  "pricing_liquidity_score": "4.39",
+  "marketability_report_static_id": 12203,
+  "marketability_report_task_id": 10482,
+  "region": {
+    "id": 2137,
+    "name_en": "Larnaka",
+    "name_gr": "Λάρνακα"
+  },
+  "regional_unit": null,
+  "municipality": {
+    "id": 2432,
+    "name_en": "Aradippou, Aradippou",
+    "name_gr": "Αραδίππου, Αραδίππου"
+  },
+  "municipal_unit": {
+    "id": 2613,
+    "name_en": "Agios Fanourios",
+    "name_gr": "Άγιος Φανούριος"
+  },
+  "neighborhood": null,
+  "report_section_status": {
+    "executive_summary": true,
+    "economy_overview": true,
+    "real_estate_market_overview": true,
+    "country_analysis": true,
+    "regional_analysis": true,
+    "municipal_analysis": true,
+    "neighbourhood_analysis": true,
+    "local_market_dynamics": true,
+    "adjacent_area_comparison": true,
+    "market_dynamics": true,
+    "property": true,
+    "local_amenities": true,
+    "property_description": true,
+    "urban_planning_and_zoning": true,
+    "opinion_of_value": true,
+    "market_liquidity_assessment": true,
+    "opinion_of_rent": true
+  },
+  "owner": "Example Client",
+  "asset": {
+    "id": 2036472,
+    "ref_asset_id": "DOCS-TEST-001",
+    "reference_id": "DOCS-TEST-001",
+    "municipality": {
+      "id": 2432,
+      "name_en": "Aradippou, Aradippou"
+    },
+    "municipal_unit": {
+      "id": 2613,
+      "name_en": "Agios Fanourios"
+    },
+    "marketability_report_id": 10544,
+    "marketability_report_status": "draft",
+    "marketability_report_task_id": 10482,
+    "marketability_report_task_status": "in_progress",
+    "adjusted_price_sqm": 1939.89976,
+    "address": "Docs Test Street 1, 7103 Aradippou, Cyprus",
+    "country": "cyprus",
+    "client_id": "cln-xxxxxxxxx",
+    "latitude": 34.95,
+    "longitude": 33.59,
+    "property_type": "House",
+    "property_usage": "TWO STOREYED RESIDENCE",
+    "build_area": 289.0,
+    "land_area": 1428.0,
+    "construction_year": 2007,
+    "renovation_year": 2019,
+    "number_of_bedrooms": 6,
+    "condition": "good",
+    "listing_type": "sale",
+    "purpose": "valuation",
+    "client_name": "Example Client",
+    "parcel_id": "pcl-xxxxxxxxx",
+    "registration_number": "0000",
+    "registration_block": "0",
+    "region": 2137
+  },
+  "deleted": false,
+  "notes": null,
+  "created_at": "2026-12-01T08:46:56.313999Z",
+  "modified_at": "2026-12-01T08:47:20.887816Z",
+  "reference_id": "DOCS-TEST-001",
+  "version": "",
+  "status": "draft",
+  "created_by": "00000000-0000-0000-0000-000000000001",
+  "client_id": "cln-xxxxxxxxx",
+  "property_address": "Docs Test Street 1, 7103 Aradippou, Cyprus",
+  "latitude": 34.95,
+  "longitude": 33.59,
+  "map_url": null,
+  "property_type": "House",
+  "property_usage": "TWO STOREYED RESIDENCE",
+  "portfolio": null,
+  "property_construction_year": 2007,
+  "property_renovation_year": 2019,
+  "property_number_of_bedrooms": 6,
+  "property_number_of_bathrooms": null,
+  "property_parking_space": null,
+  "property_storage_space": null,
+  "property_garden": null,
+  "property_heating_type": null,
+  "property_cooling_type": null,
+  "property_swimming_pool": false,
+  "property_condition": "good",
+  "property_occupancy": null,
+  "property_security": null,
+  "property_notes": null,
+  "property_floor_number": "0",
+  "property_building_floor_count": 2,
+  "property_energy_class": null,
+  "property_right_of_ownership": null,
+  "property_renovated": true,
+  "property_view": null,
+  "property_registration_codes": [],
+  "property_sub_assets": [],
+  "zoning_data": {
+    "zone_assignments": [
+      {
+        "zone": {
+          "name": "Κα5",
+          "building_ratio": "1.0",
+          "classification": "residential",
+          "coverage_ratio": "0.5",
+          "classification_gr": "Οικιστική",
+          "max_building_floors": "3",
+          "max_building_height": "13.5"
+        },
+        "percentage": "1.0"
+      }
+    ]
+  },
+  "pricing_hotness_score": 0,
+  "market_positioning_analysis": {
+    "el": "Πρόσφατα στοιχεία τοποθετούν την ενεργή ζώνη τιμών για σχεδόν καινούργια διαμερίσματα στην περιοχή Άγιος Φανούριος μεταξύ περίπου 1389.0 και 2213.0 ανά τετραγων…",
+    "en": "Recent evidence places the active price band for near-new apartments in Agios Fanourios between approximately 1389.0 and 2213.0 per square metre, with the subje…"
+  }
+}
+```

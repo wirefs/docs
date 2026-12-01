@@ -1,0 +1,121 @@
+---
+title: "Get Cyprus sales statistics"
+description: "Returns aggregate Cyprus sale statistics for an area, property kind and period."
+openapi: "GET /core/sales-statistics/"
+---
+
+## Overview
+
+Returns summary figures for Cyprus property sales that match your filters: total sales volume, number of sales, median price, median price per m², the count of sales in each price band, and the 10 most recent sales.
+
+The figures come from the same cleansed sale records as [List Cyprus sale records](/api-reference/endpoint/cy-extended-transactions).
+
+You need the `can_read_sales_statistics` permission. Without it, the API returns `403 {"detail": "Don't have permission"}` (verified live).
+
+By default, only sales from the last 365 days are included. Set `cleansed_at_after` to use a different start date.
+
+---
+
+## Query parameters
+
+| Parameter            | Type                | Description                                                                                      |
+| -------------------- | ------------------- | ------------------------------------------------------------------------------------------------ |
+| `cleansed_at_after`  | date (`YYYY-MM-DD`) | Start of the period. Defaults to 365 days ago.                                                   |
+| `cleansed_at_before` | date (`YYYY-MM-DD`) | End of the period.                                                                               |
+| `asset_kind`         | string              | Case-insensitive: `apartment`, `house`, `plot`, `field`, `office`, `retail`, `warehouse` or `other`. |
+| `district_name`      | string              | Case-insensitive exact match, for example `Lemesos`, `Lefkosia`, `Larnaka`, `Pafos`, `Ammochostos`. |
+| `village_name`       | string              | Case-insensitive exact match.                                                                    |
+| `quarter_name`       | string              | Case-insensitive exact match on the quarter's English name.                                      |
+| `district_code`      | string              | Exact match.                                                                                     |
+| `village_code`       | string              | Exact match.                                                                                     |
+
+The endpoint isn't paginated.
+
+<Warning>
+  Invalid filter values are ignored, not rejected. An invalid
+  `cleansed_at_after` (for example `notadate`) is worse: it also switches off
+  the 365-day default, so the statistics cover the full history. This was
+  verified live on the public `/core/sales-activity/` endpoint, which uses the
+  same filter code.
+</Warning>
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/core/sales-statistics/?district_name=Lemesos&asset_kind=apartment" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status          | Description                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `200 OK`        | The statistics. When nothing matches, counts are `0`, totals and medians are `null`, and `latest_sales` is empty. |
+| `403 Forbidden` | Missing or invalid token (`{"detail": "Invalid authorization header"}`), or missing permission (`{"detail": "Don't have permission"}`). Both verified live. |
+
+### Response fields
+
+| Field                           | Type             | Description                                                                          |
+| ------------------------------- | ---------------- | ------------------------------------------------------------------------------------ |
+| `sales_volume`                  | number \| null   | Sum of sale prices in euros.                                                         |
+| `number_of_sales`               | integer          | Number of sales.                                                                     |
+| `median_price`                  | number \| null   | Median sale price in euros.                                                          |
+| `median_price_per_square_meter` | number \| null   | Median price per m² in euros.                                                        |
+| `price_per_bucket`              | object           | Number of sales per price band, with keys `0-150k`, `150-300k`, `300-500k`, `500k-1M` and `>1M`. Each band includes its lower bound and excludes its upper bound. |
+| `latest_sales`                  | array            | Up to 10 most recent sales, newest first.                                            |
+| `latest_sales[].type`           | string           | Property kind, capitalised, for example `Apartment`.                                 |
+| `latest_sales[].date`           | string           | Month and year of the cleansed date, formatted `Mon-YY`, for example `Oct-26`.       |
+| `latest_sales[].price`          | number           | Sale price in euros.                                                                 |
+| `latest_sales[].area`           | number \| null   | Land area for plots and fields, built area for everything else, in m².               |
+| `latest_sales[].district_name`  | string           | District.                                                                            |
+| `latest_sales[].village_name`   | string           | Village or municipality.                                                             |
+| `latest_sales[].quarter_name_en` | string \| null  | Quarter, when known.                                                                 |
+
+### Example response
+
+<Note>
+  Example built from the code. The docs account doesn't have the
+  `can_read_sales_statistics` permission, so the live call returned `403`. The
+  fields match the code, the values are illustrative, and `latest_sales` is
+  trimmed to 2 of 10 items.
+</Note>
+
+```json
+{
+  "sales_volume": 1225065865.0,
+  "number_of_sales": 3299,
+  "median_price": 280000.0,
+  "median_price_per_square_meter": 3150.0,
+  "latest_sales": [
+    {
+      "type": "Apartment",
+      "date": "Oct-26",
+      "price": 212000.0,
+      "area": 46.0,
+      "district_name": "Lemesos",
+      "village_name": "Lemesos",
+      "quarter_name_en": "Agios Nikolaos"
+    },
+    {
+      "type": "Apartment",
+      "date": "Oct-26",
+      "price": 160000.0,
+      "area": null,
+      "district_name": "Lemesos",
+      "village_name": "Germasogeia",
+      "quarter_name_en": null
+    }
+  ],
+  "price_per_bucket": {
+    "0-150k": 248,
+    "150-300k": 1525,
+    "300-500k": 1098,
+    "500k-1M": 295,
+    ">1M": 133
+  }
+}
+```

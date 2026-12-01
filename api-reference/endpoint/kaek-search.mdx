@@ -1,38 +1,66 @@
 ---
 title: "Search a parcel by KAEK"
-description: "Search for a parcel using its KAEK (cadastral) code."
+description: "Look up a parcel by its KAEK (cadastral code) and get its area and geometry."
 openapi: "GET /api/geocoding/kaek-search/"
 ---
 
 ## Overview
 
-Returns parcel information for a given KAEK (cadastral) code, including the parcel area and geometry.
+Looks up a parcel by its KAEK (Hellenic Cadastre parcel code) in Ask Wire's parcel table and returns its area and boundary.
 
-Authentication is not enforced at the schema level, but a valid Bearer token is recommended for production integrations.
+<Warning>
+  The parcel table doesn't cover all of Greece. A KAEK returned by
+  [Geocode an address](/api-reference/endpoint/geocoding) or
+  [Query GIS layer properties](/api-reference/endpoint/gis) can still return
+  `404` here. In testing, parcels in Piraeus, Kifisia and Glyfada were found;
+  parcels in central Athens, Heraklion and Ioannina weren't.
+</Warning>
+
+This endpoint requires a Bearer token. The `Api-Token` header isn't accepted here.
 
 ---
 
 ## Query parameters
 
-| Parameter   | Type   | Required | Description                |
-| ----------- | ------ | -------- | -------------------------- |
-| `kaek_code` | string | Yes      | KAEK number to search for. |
-
----
-
-## Response fields
-
-| Field      | Type   | Description                                |
-| ---------- | ------ | ------------------------------------------ |
-| `kaek`     | string | The KAEK code.                             |
-| `area`     | number | Parcel area.                               |
-| `geometry` | string | Parcel geometry (e.g. WKT/GeoJSON string). |
+| Parameter   | Type   | Required | Description                                  |
+| ----------- | ------ | -------- | -------------------------------------------- |
+| `kaek_code` | string | Yes      | KAEK to look up. Maximum 255 characters.     |
 
 ---
 
 ## Example request
 
 ```bash
-curl -X GET "https://pandora.ask-wire.com/api/geocoding/kaek-search/?kaek_code=123456789" \
+curl -X GET "https://pandora.ask-wire.com/api/geocoding/kaek-search/?kaek_code=051165732001" \
   -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status | Description                                                                                       |
+| ------ | ------------------------------------------------------------------------------------------------- |
+| `200`  | Parcel found.                                                                                     |
+| `400`  | Missing or too long `kaek_code`, for example `{"kaek_code": ["This field is required."]}`.        |
+| `403`  | Missing or invalid Bearer token. The API returns `403`, not `401`.                                |
+| `404`  | KAEK not in the parcel table: `{"error": "KAEK not found"}`.                                      |
+| `500`  | Unexpected lookup error: `{"error": "An error occurred while processing your request"}`.          |
+
+### Response fields
+
+| Field      | Type   | Description                                                                                         |
+| ---------- | ------ | --------------------------------------------------------------------------------------------------- |
+| `kaek`     | string | The KAEK.                                                                                           |
+| `area`     | number | Parcel area in m².                                                                                  |
+| `geometry` | string | Parcel boundary as a GeoJSON `MultiPolygon` (WGS 84, longitude first), **serialised as a string**. Parse it before use. |
+
+### Example response
+
+```json
+{
+  "kaek": "051165732001",
+  "area": 1494.46086642,
+  "geometry": "{ \"type\": \"MultiPolygon\", \"coordinates\": [ [ [ [ 23.646813868282372, 37.942000110925093 ], [ 23.646854990700959, 37.941977837733575 ], [ 23.646719101583894, 37.941820713942732 ], [ 23.646349014286152, 37.942022804904184 ], [ 23.646606891891224, 37.942319896823435 ], [ 23.646933264435241, 37.942142212884882 ], [ 23.646813868282372, 37.942000110925093 ] ] ] ] }"
+}
 ```

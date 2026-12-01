@@ -1,62 +1,94 @@
 ---
 title: "Calculate reconstruction cost"
-description: "Calculate the as-new reconstruction cost of a property. Optionally returns the as-is (depreciated) value when a construction year is provided."
+description: "Calculate the as-new reconstruction cost of a property, and its depreciated as-is value when you send a construction year."
 openapi: "GET /api/reconstruction-cost/"
 ---
 
 ## Overview
 
-Calculates the as-new reconstruction cost of a property based on its postal-code prefix, property type, and build area. When a construction year is supplied, the response also includes the as-is (depreciated) value.
+Calculates the cost of rebuilding a property as new: build area × a cost per m² that depends on the first two digits of the postal code and the property type. When you send `construction_year`, the response also includes an as-is value, depreciated for the building's age.
 
-Only the first two digits of the postal code are used for the cost lookup.
+This endpoint requires a Bearer token. The `Api-Token` header isn't accepted here.
 
-Authentication is not enforced at the schema level, but a valid Bearer token is recommended for production integrations.
+### How `as_is` is calculated
+
+`as_is = as_new × depreciation factor`, rounded to 2 decimals:
+
+| Construction year | Depreciation factor                              |
+| ----------------- | ------------------------------------------------ |
+| Before 1986       | Fixed at `0.30`.                                 |
+| 1986 or later     | `1 − (current year − construction year) / 70`.   |
+
+For example, a 2005 building in 2026 has a factor of `1 − 21/70 = 0.70`.
 
 ---
 
 ## Query parameters
 
-| Parameter           | Type    | Required | Description                                                                                   |
-|---------------------|---------|----------|-----------------------------------------------------------------------------------------------|
-| `postal_code`       | string  | Yes      | Full postal code. Only the first two digits are used. Must be numeric, at least two digits.   |
-| `property_type`     | string  | Yes      | Property type. One of: `apartment`, `house`, `maisonette`.                                    |
-| `build_area`        | number  | Yes      | Build area in m². Must be greater than 0.                                                     |
-| `construction_year` | integer | No       | Construction year. When provided, the as-is value is also returned. Cannot be in the future.  |
+| Parameter           | Type    | Required | Description                                                                                         |
+| ------------------- | ------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `postal_code`       | string  | Yes      | Greek postal code, digits only, at least 2 digits. Only the first two digits are used.              |
+| `property_type`     | string  | Yes      | `apartment`, `maisonette` or `house`.                                                               |
+| `build_area`        | number  | Yes      | Build area in m². Must be greater than `0`.                                                         |
+| `construction_year` | integer | No       | Construction year. Adds `as_is` to the response. Can't be later than the current year.              |
 
----
-
-## Response fields
-
-| Field                          | Type   | Description                                                                      |
-|--------------------------------|--------|----------------------------------------------------------------------------------|
-| `reconstruction_cost.as_new`   | number | As-new reconstruction cost. Always returned.                                     |
-| `reconstruction_cost.as_is`    | number | As-is (depreciated) value. Only present when `construction_year` was supplied.   |
-
----
-
-## Error responses
-
-| Status | Description                                                                              |
-|--------|------------------------------------------------------------------------------------------|
-| `400`  | Invalid input parameters.                                                                |
-| `422`  | No reconstruction cost mapping exists for the given postal-code prefix and property type.|
+A postal-code prefix with no cost mapping returns `422`. In testing, prefixes `10` (Athens) and `14` worked; `00` and `99` returned `422`.
 
 ---
 
 ## Example request
 
 ```bash
-curl -X GET "https://pandora.ask-wire.com/api/reconstruction-cost/?postal_code=1010&property_type=apartment&build_area=95&construction_year=2005" \
+curl -X GET "https://pandora.ask-wire.com/api/reconstruction-cost/?postal_code=10563&property_type=apartment&build_area=95&construction_year=2005" \
   -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
-## Example response
+---
+
+## Response
+
+| Status | Description                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------ |
+| `200`  | Reconstruction cost.                                                                                         |
+| `400`  | Missing or invalid parameter, for example `{"postal_code": ["postal_code must be numeric and contain at least two digits."]}`. |
+| `403`  | Missing or invalid Bearer token. The API returns `403`, not `401`.                                           |
+| `422`  | No cost mapping for the postal-code prefix and property type.                                                |
+
+### Response fields
+
+| Field                        | Type   | Description                                                                 |
+| ---------------------------- | ------ | --------------------------------------------------------------------------- |
+| `reconstruction_cost`        | object | Wrapper object.                                                             |
+| `reconstruction_cost.as_new` | number | As-new reconstruction cost in euros. Always present.                        |
+| `reconstruction_cost.as_is`  | number | Depreciated value in euros. Present only when you send `construction_year`. |
+
+### Example response
 
 ```json
 {
   "reconstruction_cost": {
-    "as_new": 145000.0,
-    "as_is": 112000.0
+    "as_new": 199500.0,
+    "as_is": 139650.0
   }
 }
+```
+
+Without `construction_year`:
+
+```json
+{
+  "reconstruction_cost": {
+    "as_new": 199500.0
+  }
+}
+```
+
+### Error examples
+
+```json
+{ "error": "No reconstruction cost found for postal code prefix '99' and property type 'apartment'" }
+```
+
+```json
+{ "construction_year": ["construction_year cannot be in the future."] }
 ```

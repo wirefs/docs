@@ -1,0 +1,47 @@
+---
+title: "Health check"
+description: "Returns 200 with an empty body while the API web service is up."
+openapi: "GET /api/healthcheck/"
+---
+
+## Overview
+
+Use this endpoint for uptime monitoring and load balancer checks. It returns `200 OK` with an empty body whenever the API web service can handle requests.
+
+It only confirms that the web service responds. It doesn't check the database or any other dependency, so a `200` doesn't guarantee that data endpoints will succeed.
+
+The endpoint doesn't require a token. Verified live: requests with no `Authorization` header, a valid token and an invalid token all returned `200`.
+
+---
+
+## Example request
+
+```bash
+curl -i "https://pandora.ask-wire.com/api/healthcheck/"
+```
+
+---
+
+## Response
+
+| Status                   | Description                                             |
+| ------------------------ | ------------------------------------------------------- |
+| `200 OK`                 | The service is up. The body is empty (`Content-Length: 0`). |
+| `405 Method Not Allowed` | You used a method other than `GET`, `HEAD` or `OPTIONS`. |
+
+The response has no body and no `Content-Type` header, so don't parse it as JSON. Check the status code only.
+
+Like other endpoints, the response carries the API version headers: `x-api-version`, `x-api-version-default` and `x-api-versions-available` (all `1.0` at the time of writing).
+
+### Example response
+
+Live response headers, abridged:
+
+```http
+HTTP/1.1 200 OK
+Content-Length: 0
+allow: GET, HEAD, OPTIONS
+x-api-version: 1.0
+x-api-version-default: 1.0
+x-api-versions-available: 1.0
+```

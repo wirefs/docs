@@ -1,0 +1,217 @@
+---
+title: "List comparables"
+description: "Returns the comparable listings and transactions behind a report's valuation, highest similarity first."
+openapi: "GET /api/comps/"
+---
+
+## Overview
+
+Returns comparables: the market listings and transactions that a similarity report uses to value a property. Results are ordered by `similarity`, highest first, and include only comparables in the pool (`in_pool: true`).
+
+To get one report's comparables, pass `similarity_report_id`. Take it from `similarity_report.id` on [Get a marketability report](/api-reference/endpoint/marketability-report-get).
+
+<Warning>
+  Always send `similarity_report_id`. Without it, the list isn't limited to one report and is very large.
+</Warning>
+
+A comparable is **selected** when it's used in the valuation, and **visualised** when it's shown in the exported report. Report generation selects the most similar comparables of each kind (10 sale and 10 rent in the report used below). You can change the selection with [Update a comparable](/api-reference/endpoint/comp-update).
+
+---
+
+## Query parameters
+
+### Scope
+
+| Parameter              | Type    | Description |
+| ---------------------- | ------- | ----------- |
+| `similarity_report_id` | integer | Similarity report ID. |
+| `kind`                 | string  | `sale` or `rent` (case-insensitive). Other values return no results. |
+| `listing_kinds`        | string  | Comma-separated sources: `transactions`, `open_market`, `sale`, `rent`, `reo`, `foreclosure`, `sold_foreclosure`. |
+| `selected`             | boolean | `true` for comparables used in the valuation. |
+| `visualised`           | boolean | `true` for comparables shown in the exported report. |
+
+### Price and size
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `price_min`, `price_max` | number | Price range. |
+| `price_sqm_min`, `price_sqm_max` | number | Price per m² range. |
+| `build_area_min`, `build_area_max` | number | Built area range, in m². |
+| `land_area_min`, `land_area_max` | number | Land area range, in m². |
+
+### Property features
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `construction_year_min`, `construction_year_max` | number | Construction year range. |
+| `rooms_min`, `rooms_max` | number | Bedroom count range. |
+| `floor` | number | Exact floor number. `floor_number` does the same. |
+| `garage` | string | `true`, `false` or `null`. |
+| `renovated` | string | `true`, `false` or `null`. |
+| `zone_classification` | string | Comma-separated zone classifications, matched against `cadastral_data.zone_data.classification`, for example `residential`. |
+
+### Recency
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `first_seen` | integer | Keep listings first seen in the last N days. Transaction comparables are always kept. Minimum `1`. |
+| `transaction_date` | integer | Keep transactions dated in the last N days. Listing comparables are always kept. Minimum `1`. |
+
+### Pagination
+
+| Parameter   | Type    | Default | Description |
+| ----------- | ------- | ------- | ----------- |
+| `page`      | integer | `1`     | Page number. `page=all` isn't supported here and returns `404`. |
+| `page_size` | integer | `10`    | Comparables per page. |
+
+Unknown parameters, including `ordering`, are ignored.
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/comps/?similarity_report_id=16158&selected=true&page_size=2" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status | When |
+| --- | --- |
+| `200 OK` | Success. |
+| `400 Bad Request` | Invalid filter value, for example `{"first_seen": ["Ensure this value is greater than or equal to 1."]}` or `{"similarity_report_id": ["Enter a number."]}`. |
+| `403 Forbidden` | Missing or invalid token: `{"detail": "Invalid token"}`. |
+| `404 Not Found` | `page` is past the last page or isn't a number: `{"detail": "Invalid page."}`. |
+
+`results` holds comparable objects. See [Get a comparable](/api-reference/endpoint/comp-get#response-fields) for every field.
+
+Example from a live call (`similarity_report_id=16158&page_size=2`), showing a transaction and an open-market listing:
+
+```json
+{
+  "count": 421,
+  "next": "https://pandora.ask-wire.com/api/comps/?page=2&page_size=2&similarity_report_id=16158",
+  "previous": null,
+  "results": [
+    {
+      "id": 9568501,
+      "location_percentage": 1.0,
+      "size_percentage": 1.0,
+      "floor_percentage": 1.0,
+      "age_percentage": 1.0,
+      "source_percentage": 1.0,
+      "condition_percentage": 1.0,
+      "quality_traits_percentage": 1.0,
+      "key_features_percentage": 1.0,
+      "weight_percentage": 0.1,
+      "images": null,
+      "adjusted_price_sqm": 2184.0,
+      "weighted_adjusted_price_sqm": 218.4,
+      "deleted": false,
+      "created_at": "2026-12-01T13:10:22.051698Z",
+      "modified_at": "2026-12-01T13:10:26.336401Z",
+      "build_area": 289.0,
+      "land_area": 616.0,
+      "price": "640000.0000",
+      "price_sqm": "2184.0000",
+      "address": null,
+      "construction_year": 2008,
+      "number_of_bedrooms": null,
+      "number_of_bathrooms": null,
+      "listing_url": null,
+      "source": null,
+      "listing_id": "txn-SEUwyfjUx",
+      "listing_kind": "transactions",
+      "transaction_similar_id": "txn-SEUwyfjUx",
+      "transaction_kind": "cos",
+      "similarity": 0.9475,
+      "visualised": true,
+      "selected": true,
+      "kind": "sale",
+      "latitude": 34.9447159852054,
+      "longitude": 33.58301305105206,
+      "posted_at": "2026-10-27T00:00:00Z",
+      "floor_number": null,
+      "renovated": null,
+      "building_floor_count": null,
+      "garage": null,
+      "property_type": "House",
+      "in_pool": true,
+      "transaction_date": "2026-10-27T00:00:00Z",
+      "cadastral_data": {
+        "zone_data": {
+          "name": "Κα5",
+          "building_ratio": 1.0,
+          "classification": "residential",
+          "coverage_ratio": 0.5,
+          "max_building_floors": 3,
+          "max_building_height": 13.5,
+          "parcel_assignment_percentage": 1.0
+        },
+        "parcel_data": {
+          "plan": "47W1",
+          "plot": "1065",
+          "sheet": "40"
+        },
+        "registration_block": "0",
+        "registration_number": "5844",
+        "transaction_agreement_date": "2026-10-27T00:00:00+00:00",
+        "transaction_acceptance_date": "2026-10-30T00:00:00+00:00",
+        "transaction_first_seen_at_date": "2026-10-27T00:00:00+00:00"
+      },
+      "similarity_report": 16158
+    },
+    {
+      "id": 9568502,
+      "location_percentage": 1.0,
+      "size_percentage": 1.0,
+      "floor_percentage": 1.0,
+      "age_percentage": 1.0,
+      "source_percentage": 1.0,
+      "condition_percentage": 1.0,
+      "quality_traits_percentage": 1.0,
+      "key_features_percentage": 1.0,
+      "weight_percentage": 0.1,
+      "images": null,
+      "adjusted_price_sqm": 2307.6923,
+      "weighted_adjusted_price_sqm": 230.76923,
+      "deleted": false,
+      "created_at": "2026-12-01T13:10:22.068926Z",
+      "modified_at": "2026-12-01T13:10:26.340753Z",
+      "build_area": 260.0,
+      "land_area": null,
+      "price": "600000.0000",
+      "price_sqm": "2307.6923",
+      "address": null,
+      "construction_year": 2011,
+      "number_of_bedrooms": 4,
+      "number_of_bathrooms": null,
+      "listing_url": null,
+      "source": null,
+      "listing_id": "lis-JRTTnFXnc",
+      "listing_kind": "open_market",
+      "transaction_similar_id": null,
+      "transaction_kind": null,
+      "similarity": 0.91,
+      "visualised": true,
+      "selected": true,
+      "kind": "sale",
+      "latitude": 34.94591,
+      "longitude": 33.58616,
+      "posted_at": "2026-11-13T16:34:10.045419Z",
+      "floor_number": null,
+      "renovated": null,
+      "building_floor_count": null,
+      "garage": null,
+      "property_type": "House",
+      "in_pool": true,
+      "transaction_date": null,
+      "cadastral_data": {},
+      "similarity_report": 16158
+    }
+  ]
+}
+```

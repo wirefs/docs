@@ -1,0 +1,89 @@
+---
+title: "List a property's files"
+description: "Returns the documents attached to one of your managed properties."
+openapi: "GET /api/assets/{asset_id}/files/"
+---
+
+## Overview
+
+Returns the files attached to a property, for example with [Attach files to a property](/api-reference/endpoint/asset-files). Each entry includes a direct download URL.
+
+Results are paginated. Send `page=all` to get every file as a plain array.
+
+An ID that doesn't match a property returns an empty list, not `404`.
+
+<Note>
+  This endpoint accepts `Authorization: Bearer` only, not the `Api-Token`
+  header.
+</Note>
+
+---
+
+## Path parameters
+
+| Parameter  | Type    | Description                  |
+| ---------- | ------- | ---------------------------- |
+| `asset_id` | integer | Ask Wire ID of the property. |
+
+---
+
+## Query parameters
+
+| Parameter   | Type             | Default | Description                                                                 |
+| ----------- | ---------------- | ------- | --------------------------------------------------------------------------- |
+| `page`      | integer or `all` | `1`     | Page number. Send `all` to get every file as a plain array.                 |
+| `page_size` | integer          | `10`    | Results per page.                                                           |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/assets/2036514/files/?page_size=2" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status | Description                                                                         |
+| ------ | ----------------------------------------------------------------------------------- |
+| `200`  | A page of files, or a plain array when `page=all`.                                  |
+| `403`  | Missing or invalid credentials, for example `{"detail": "Invalid authorization header"}`. |
+| `404`  | The requested page doesn't exist: `{"detail": "Invalid page."}`.                    |
+
+### Response fields
+
+| Field                  | Type     | Description                                                                 |
+| ---------------------- | -------- | --------------------------------------------------------------------------- |
+| `count`                | integer  | Total number of files.                                                      |
+| `next`, `previous`     | string \| null | URLs of the next and previous pages.                                  |
+| `results[].id`         | integer  | File ID.                                                                    |
+| `results[].asset`      | integer  | ID of the property the file belongs to.                                     |
+| `results[].file`       | string   | Download URL of the stored file. The file name is the normalised name.      |
+| `results[].file_type`  | string   | Content type sent with the upload, for example `application/pdf`.           |
+| `results[].uploaded_at`| datetime | When the file was first uploaded.                                           |
+| `results[].created_at` | datetime | When the record was created.                                                |
+| `results[].modified_at`| datetime | Last change. Uploading a file with the same name again updates this.        |
+
+Example response from a live call. The storage bucket name in the URL is replaced with a placeholder.
+
+```json
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 54700,
+      "created_at": "2026-12-01T13:56:22.448805Z",
+      "modified_at": "2026-12-01T13:56:22.448824Z",
+      "file": "https://example-bucket.s3.eu-central-1.amazonaws.com/asset_files/2036514/docs-test-file.pdf",
+      "file_type": "application/pdf",
+      "uploaded_at": "2026-12-01T13:56:22.448842Z",
+      "asset": 2036514
+    }
+  ]
+}
+```

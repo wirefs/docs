@@ -1,42 +1,159 @@
 ---
 title: "Query GIS layer properties"
-description: "Query a GIS layer at a given latitude/longitude and return the layer-specific properties."
+description: "Get the parcel, objective-value zone or crime statistics attributes of a Greek GIS layer at a coordinate."
 openapi: "GET /api/gis/"
 ---
 
 ## Overview
 
-Queries the Greece parcels worker for a given GIS layer at a latitude/longitude coordinate and returns the layer-specific properties. The response shape varies by layer.
+Returns the attributes of one Greek GIS layer at a latitude/longitude:
 
-Authentication is not enforced at the schema level, but a valid Bearer token is recommended for production integrations.
+| Layer    | Content                                                                     |
+| -------- | --------------------------------------------------------------------------- |
+| `parcel` | Hellenic Cadastre parcel at the point, including its KAEK.                  |
+| `apaa`   | Objective property value zone (ΑΠΑΑ) and its zone value.                    |
+| `crime`  | Yearly crime statistics for the regional unit that contains the point.      |
+
+The attributes are passed through unchanged from the upstream datasets, so field names are the source's own (mostly uppercase, Greek values) and can change without notice. Treat unknown fields as optional.
+
+Coverage is Greece only. A point outside Greece, or with no feature for the layer, returns `404`. This endpoint requires a Bearer token. The `Api-Token` header isn't accepted here.
+
+For normalised parcel, zoning and risk fields, see [Query layer properties](/api-reference/endpoint/layer-properties).
 
 ---
 
 ## Query parameters
 
-| Parameter   | Type   | Required | Description                                        |
-| ----------- | ------ | -------- | -------------------------------------------------- |
-| `latitude`  | number | Yes      | Latitude of the location.                          |
-| `longitude` | number | Yes      | Longitude of the location.                         |
-| `layer`     | string | Yes      | GIS layer type. One of: `apaa`, `crime`, `parcel`. |
-
----
-
-## Response
-
-Returns a JSON object with layer-specific properties. The exact shape varies depending on the `layer` value requested.
-
-| Status | Description                                             |
-| ------ | ------------------------------------------------------- |
-| `200`  | Layer-specific properties for the given location.       |
-| `400`  | Invalid or missing `latitude`, `longitude`, or `layer`. |
-| `500`  | Error connecting to the GIS API.                        |
+| Parameter   | Type   | Required | Description                         |
+| ----------- | ------ | -------- | ----------------------------------- |
+| `layer`     | string | Yes      | `parcel`, `apaa` or `crime`.        |
+| `latitude`  | number | Yes      | Latitude (WGS 84).                  |
+| `longitude` | number | Yes      | Longitude (WGS 84).                 |
 
 ---
 
 ## Example request
 
 ```bash
-curl -X GET "https://pandora.ask-wire.com/api/gis/?latitude=38.0&longitude=23.7&layer=parcel" \
+curl -X GET "https://pandora.ask-wire.com/api/gis/?latitude=37.9758797&longitude=23.7336036&layer=parcel" \
   -H "Authorization: Bearer YOUR_TOKEN"
 ```
+
+---
+
+## Response
+
+| Status | Description                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------------- |
+| `200`  | Layer attributes. The shape depends on `layer`.                                                |
+| `400`  | Missing or invalid parameter, for example `{"layer": ["\"foo\" is not a valid choice."]}`.     |
+| `403`  | Missing or invalid Bearer token. The API returns `403`, not `401`.                             |
+| `404`  | No feature for this layer at the point: `{"error": "No GIS data found for this location."}`.   |
+| `500`  | The GIS service couldn't be reached: `{"error": "Error connecting to GIS API"}`. Built from the code; not triggered live. |
+
+### `layer=parcel`
+
+| Field                       | Type           | Description                                                                         |
+| --------------------------- | -------------- | ----------------------------------------------------------------------------------- |
+| `KAEK`                      | string         | Parcel KAEK. Can contain Greek letters, for example `05009ΕΚ60001` for road parcels. |
+| `MAIN_USE`                  | string         | Main-use code.                                                                      |
+| `DESCR`                     | string \| null | Main-use description in Greek, for example `Εμπόριο` (commerce).                    |
+| `PERCENTAGE`                | number         | Percentage reported by the cadastre alongside the main use.                         |
+| `PROP_VERT`, `PROP_HOR`     | integer        | Vertical and horizontal property figures reported by the cadastre.                  |
+| `AREA`                      | number         | Parcel area in m².                                                                  |
+| `PERIMETER`                 | number         | Parcel perimeter in metres.                                                         |
+| `LINK`                      | string         | Link to the cadastre office page.                                                   |
+| `OBJECTID`, `Shape__Are`, `Shape__Len` | number | Internal GIS attributes.                                                       |
+
+```json
+{
+  "OBJECTID": 1321190,
+  "KAEK": "050095846001",
+  "MAIN_USE": "3100",
+  "PERCENTAGE": 57,
+  "DESCR": "Εμπόριο",
+  "PROP_VERT": 0,
+  "PROP_HOR": 52,
+  "LINK": "https://www.ktimatologio.gr/ota/05009",
+  "AREA": 807.6239995568783,
+  "PERIMETER": 114.74293189129956,
+  "Shape__Are": 1302.896484375,
+  "Shape__Len": 145.7275987247598
+}
+```
+
+### `layer=apaa`
+
+| Field                                   | Type    | Description                                                                 |
+| --------------------------------------- | ------- | --------------------------------------------------------------------------- |
+| `ZONENAME`                              | string  | Zone name.                                                                  |
+| `CURRENTZONEVALUE`                      | number  | Current zone value in €/m².                                                 |
+| `ZONEDESCRIPTION`                       | string  | Streets that bound the zone.                                                |
+| `MIN_TZ`, `MAX_TZ`, `AVG_TZ`            | number  | Minimum, maximum and average zone value in the area.                        |
+| `ZONE_COUNT`                            | integer | Number of zones in the area.                                                |
+| `PERIFERIA`, `PERIFERIAKI_ENOTITA`, `DIMOS`, `DIMOTIKI_ENOTITA`, `DIMOTIKI_KOINOTITA`, `OIKISMOS` | string | Region, regional unit, municipality, municipal unit, community and settlement, in Greek. |
+| `FEK_YEAR`, `LAST_FEK_YEAR`             | string, integer | Year of the original and of the latest Government Gazette (FEK).    |
+| `VALID_FROM`                            | integer | Validity start, as a Unix timestamp in milliseconds.                        |
+| `SO_PINAKAS`                            | string  | Coefficient table, as an HTML fragment.                                     |
+| `SO_JSON`                               | string  | Coefficient rule, as a JSON string.                                         |
+| `MAP_NAME`, `URL_PINAKES`, `URL_PINAKES_2`, `URL_MAP_1`, `URL_SE` | string | Map name and links to the official tables and maps.      |
+| `OBJECTID`, `ZONEREGISTRYID`, `PARADOSIAKOS` | integer | Internal attributes.                                                  |
+
+Example, trimmed: `ZONEDESCRIPTION`, `SO_PINAKAS` and three of the URL fields are removed.
+
+```json
+{
+  "OBJECTID": 10162,
+  "ZONEREGISTRYID": 5095,
+  "ZONENAME": "ΚΘ",
+  "CURRENTZONEVALUE": 2000,
+  "PERIFERIA": "ΑΤΤΙΚΗΣ",
+  "PERIFERIAKI_ENOTITA": "ΚΕΝΤΡΙΚΟΥ ΤΟΜΕΑ ΑΘΗΝΩΝ",
+  "DIMOS": "ΑΘΗΝΑΙΩΝ",
+  "DIMOTIKI_ENOTITA": "ΑΘΗΝΑΙΩΝ",
+  "DIMOTIKI_KOINOTITA": "ΑΘΗΝΑΙΩΝ (1ο ΔΗΜ ΔΙΑΜΕΡΙΣΜΑ)",
+  "OIKISMOS": "1ο ΑΘΗΝΑΙΩΝ",
+  "FEK_YEAR": "2007",
+  "LAST_FEK_YEAR": 2021,
+  "VALID_FROM": 1640995200000,
+  "MAP_NAME": "ΚΘ-2000",
+  "URL_PINAKES": "https://www1.gsis.gr/gspp/dhpe/file_utils/fdownload?type=APAA&fname=PINAKES_2021/PINAKES_APAA_4947.pdf",
+  "SO_JSON": "{\"TYPE\":\"FIXED\",\"VALUE\":\"0,65\"}",
+  "MAX_TZ": 10200,
+  "MIN_TZ": 950,
+  "AVG_TZ": 2309,
+  "ZONE_COUNT": 145,
+  "PARADOSIAKOS": 0
+}
+```
+
+### `layer=crime`
+
+| Field                                   | Type    | Description                                                                         |
+| --------------------------------------- | ------- | ----------------------------------------------------------------------------------- |
+| `Region`, `Region_Periphereia`          | string  | Region name.                                                                        |
+| `Regional_Unit_EL`, `Regional_Unit_EN`  | string  | Regional unit name in Greek and English. Some entries combine several units.        |
+| `Mapping_Note`                          | string  | Note on how the statistics map to official units.                                   |
+| `<CODE>_<YEAR>`                         | integer | Count for one crime category in one year, for example `GTB_2025`.                   |
+| `<CODE>_TOTAL_<FIRST>_<LAST>`           | integer | Total for the category over the covered years, for example `GTB_TOTAL_2022_2025`.   |
+
+The category codes returned are `GTB`, `OGT`, `TBS`, `TMT`, `OB`, `OT`, `TPV`, `RBS` and `OR`, with years 2022 to 2025 at the time of writing. The codes are the upstream dataset's own; the API doesn't define them. A new year column is added each year.
+
+Example, trimmed to one category (`GTB`) of nine:
+
+```json
+{
+  "Region": "Attica",
+  "Region_Periphereia": "Attica",
+  "Regional_Unit_EL": "Κεντρικός, Βόρειος, Νότιος & Δυτικός Τομέας Αθηνών (συνδυασμός)",
+  "Regional_Unit_EN": "Central/North/South/West Athens (combined)",
+  "Mapping_Note": "combines 4 official Regional Units",
+  "GTB_2022": 77,
+  "GTB_2023": 117,
+  "GTB_2024": 107,
+  "GTB_2025": 123,
+  "GTB_TOTAL_2022_2025": 424
+}
+```
+
+The `apaa` and `crime` examples were captured at `37.9838, 23.7275` (central Athens), and the `parcel` example at `37.9758797, 23.7336036` (Ermou 2, Athens).

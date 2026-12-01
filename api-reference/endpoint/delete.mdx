@@ -1,27 +1,36 @@
 ---
 title: "Delete a property"
-description: "Delete a manually managed property record by its Ask Wire ID."
-openapi: "DELETE /api/assets/{assetId}/"
+description: "Deletes one of your managed properties by its Ask Wire ID."
+openapi: "DELETE /api/assets/{id}/"
 ---
 
 ## Overview
 
-Permanently deletes a property record by its Ask Wire `id`. This is a hard delete — a subsequent `GET` on the same ID returns `404` with `{"detail": "No Asset matches the given query."}`. This cannot be undone.
+Deletes a property from your organisation's portfolio, by its Ask Wire `id`. To delete several properties in one request, use [Delete properties in bulk](/api-reference/endpoint/bulk-delete-assets).
+
+The property disappears from every endpoint: a later `GET`, `PATCH` or `DELETE` on the same ID returns `404`. You can't restore it through the API.
+
+Deleting a property also deletes its marketability reports and comparables analyses. Attached files aren't removed.
+
+<Note>
+  You can authenticate with `Authorization: Bearer <token>` or with an API
+  token in the `Api-Token` header.
+</Note>
 
 ---
 
 ## Path parameters
 
-| Parameter  | Type    | Description                          |
-| ---------- | ------- | ------------------------------------- |
-| `assetId`  | integer | Ask Wire ID of the property to delete. |
+| Parameter | Type    | Description                            |
+| --------- | ------- | -------------------------------------- |
+| `id`      | integer | Ask Wire ID of the property to delete. |
 
 ---
 
 ## Example request
 
 ```bash
-curl -X DELETE "https://pandora.ask-wire.com/api/assets/4521/" \
+curl -X DELETE "https://pandora.ask-wire.com/api/assets/2036514/" \
   -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
@@ -29,7 +38,14 @@ curl -X DELETE "https://pandora.ask-wire.com/api/assets/4521/" \
 
 ## Response
 
-Returns a confirmation message, not the deleted record. Verified against a live response:
+| Status | Description                                                                                                                                     |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `200`  | The property was deleted.                                                                                                                       |
+| `403`  | Missing or invalid credentials, or the property belongs to another organisation: `{"error": "You do not have permission to delete this marketability report."}`. |
+| `404`  | No property with this ID, or it was already deleted: `{"detail": "No Asset matches the given query."}`.                                         |
+| `500`  | The deletion failed: `{"detail": "An error occurred during deletion"}`.                                                                         |
+
+The response is a confirmation message, not the deleted record. The message is plural even for one property. Example response from a live call:
 
 ```json
 {
@@ -37,6 +53,6 @@ Returns a confirmation message, not the deleted record. Verified against a live 
 }
 ```
 
-| Field    | Type   | Description         |
-| -------- | ------ | -------------------- |
+| Field    | Type   | Description           |
+| -------- | ------ | --------------------- |
 | `detail` | string | Confirmation message. |

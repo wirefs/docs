@@ -1,148 +1,130 @@
 ---
 title: "Retrieve a property by reference ID"
-description: "Retrieve a single property using the source platform's reference ID."
+description: "Retrieve a single property using the source's reference ID."
 openapi: "GET /api/properties/ref-id/{reference_id}/"
 ---
 
 ## Overview
 
-Returns a single property record by its `reference_id` — the identifier assigned by the source platform (e.g. `spitogatos`, `xe`). Use this endpoint when you have a source reference ID but not the Ask Wire `id`.
+Returns one public property by its `reference_id`, the unique identifier Ask Wire stores for the source record. It usually has the form `<source>:<id>`, for example `intrum:PG-1663` or `eauction:HKS0kblyhn`.
 
-If you have the Ask Wire ID, use [Retrieve a property](/api-reference/endpoint/get-by-id) instead.
+If you have the Ask Wire ID, use [Retrieve a property](/api-reference/endpoint/get-by-id) instead. Like that endpoint, this one also returns properties that are no longer live, and never returns master records of duplicate groups.
 
----
-
-## Response fields
-
-### Core fields
-
-| Field              | Type    | Description                                             |
-| ------------------ | ------- | ------------------------------------------------------- |
-| `id`               | integer | Unique Ask Wire property ID.                            |
-| `reference_id`     | string  | The source platform's own identifier for this property. |
-| `polymorphic_type` | string  | Property type: `listing` or `foreclosure`.              |
-| `listing_type`     | string  | For listings: `sale`, `rent`, or `sold`.                |
-| `country`          | string  | Country where the property is located.                  |
-| `address`          | string  | Full address string.                                    |
-| `url`              | string  | Direct URL to the property on its source platform.      |
-| `description`      | string  | Property description as provided by the source.         |
-| `images`           | string  | URL to the property's primary image.                    |
-| `source`           | string  | Source platform name (e.g. `spitogatos`, `xe`).         |
-| `source_type`      | string  | Source category (e.g. `broker`, `owner`).               |
-| `tags`             | array   | List of tag IDs associated with the property.           |
+<Note>
+  Authenticate with `Authorization: Bearer YOUR_TOKEN` or with an API token in
+  the `Api-Token` header.
+</Note>
 
 ---
 
-### Price
+## Path parameters
 
-| Field           | Type   | Description                          |
-| --------------- | ------ | ------------------------------------ |
-| `price`         | number | Listed price in euros.               |
-| `price_per_sqm` | number | Price divided by build area (€/sqm). |
-
----
-
-### Location
-
-| Field            | Type    | Description                                             |
-| ---------------- | ------- | ------------------------------------------------------- |
-| `latitude`       | number  | Latitude coordinate.                                    |
-| `longitude`      | number  | Longitude coordinate.                                   |
-| `coordinates`    | string  | WKT point string (e.g. `POINT(23.7275 37.9838)`).       |
-| `region`         | integer | ID of the region (level 3 in the geographic hierarchy). |
-| `regional_unit`  | integer | ID of the regional unit (level 4).                      |
-| `municipality`   | object  | Municipality object. See [GeoEntity](#geoentity).       |
-| `municipal_unit` | object  | Municipal unit object. See [GeoEntity](#geoentity).     |
-| `neighborhood`   | integer | ID of the neighborhood.                                 |
+| Parameter      | Type   | Required | Description                                                                                      |
+| -------------- | ------ | -------- | ------------------------------------------------------------------------------------------------ |
+| `reference_id` | string | Yes      | Exact, case-sensitive reference ID. You can send `:` as is or encoded as `%3A`. |
 
 ---
 
-### Size & layout
+## Example request
 
-| Field                    | Type    | Description                             |
-| ------------------------ | ------- | --------------------------------------- |
-| `build_area`             | number  | Built area in sqm.                      |
-| `land_area`              | number  | Land area in sqm.                       |
-| `covered_veranda_area`   | number  | Covered veranda area in sqm.            |
-| `uncovered_veranda_area` | number  | Uncovered veranda area in sqm.          |
-| `number_of_bedrooms`     | integer | Number of bedrooms.                     |
-| `number_of_bathrooms`    | integer | Number of bathrooms.                    |
-| `floor_number`           | integer | Floor the property is on.               |
-| `building_floor_count`   | integer | Total number of floors in the building. |
+```bash
+curl -X GET "https://pandora.ask-wire.com/api/properties/ref-id/intrum:PG-1663/" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
 
 ---
 
-### Building details
+## Response
 
-| Field               | Type    | Description                                                                |
-| ------------------- | ------- | -------------------------------------------------------------------------- |
-| `construction_year` | integer | Year the building was constructed.                                         |
-| `renovated`         | boolean | Whether the property has been renovated.                                   |
-| `renovation_year`   | integer | Year of the most recent renovation.                                        |
-| `property_type`     | string  | Property category (e.g. `apartment`, `house`, `land`).                     |
-| `heating_type`      | string  | Type of heating system (e.g. `autonomous`, `central`).                     |
-| `energy_class`      | string  | Energy performance rating: `A` through `G`, `Exempt`, or `Under issuance`. |
-| `view`              | string  | Type of view from the property (e.g. `sea`, `city`, `mountain`).           |
-| `garage`            | boolean | Whether the property includes a garage.                                    |
-| `garden`            | boolean | Whether the property includes a garden.                                    |
-| `swimming_pool`     | boolean | Whether the property includes a swimming pool.                             |
+| Status | Description                                                                                            |
+| ------ | ------------------------------------------------------------------------------------------------------ |
+| `200`  | The property.                                                                                          |
+| `403`  | Missing or invalid credentials. The API returns `403`, not `401`.                                      |
+| `404`  | No public, non-master property with this reference ID: `{"detail": "No Property matches the given query."}`. |
 
----
+### Response fields
 
-### Status & data quality
+The response is a property object with exactly the same fields as [Retrieve a property](/api-reference/endpoint/get-by-id#response-fields). In short:
 
-| Field                        | Type    | Description                                                 |
-| ---------------------------- | ------- | ----------------------------------------------------------- |
-| `is_live`                    | boolean | Property is currently active on its source platform.        |
-| `is_public`                  | boolean | Property is publicly visible.                               |
-| `is_modified`                | boolean | Property data has been modified since first ingestion.      |
-| `is_manually_updated`        | boolean | A human has manually updated this property's data.          |
-| `is_ai_updated`              | boolean | AI has updated this property's data.                        |
-| `is_ai_processed`            | boolean | Property has been processed by the AI pipeline.             |
-| `comparable`                 | boolean | Property is suitable for use as a comparable in valuations. |
-| `outlier`                    | boolean | Property is flagged as a statistical outlier.               |
-| `is_duplicated`              | boolean | Property is a duplicate of another record.                  |
-| `is_master_property`         | boolean | Property is the canonical record in a duplicate group.      |
-| `is_leader`                  | boolean | Property is the current active leader in a duplicate group. |
-| `is_deduplication_processed` | boolean | Deduplication has been run on this property.                |
-| `master_property_id`         | integer | ID of the master property if this is a duplicate.           |
+| Group                     | Fields                                                                                                         |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Core                      | `id`, `reference_id`, `polymorphic_type`, `polymorphic_ctype`, `listing_type`, `country`, `address`, `url`, `description`, `images`, `source`, `source_type`, `seller`, `tags` |
+| Price                     | `price`, `price_per_sqm` (decimal strings)                                                                     |
+| Location                  | `latitude`, `longitude` (decimal strings), `coordinates`, `region`, `regional_unit`, `municipality`, `municipal_unit`, `neighborhood` |
+| Size and layout           | `build_area`, `land_area`, `covered_veranda_area`, `uncovered_veranda_area`, `number_of_bedrooms`, `number_of_bathrooms`, `floor_number`, `building_floor_count` |
+| Building details          | `property_type`, `construction_year`, `renovated`, `renovation_year`, `heating_type`, `energy_class`, `view`, `garage`, `garden`, `swimming_pool` |
+| Status and data quality   | `is_live`, `is_public`, `is_modified`, `is_manually_updated`, `is_ai_updated`, `is_ai_processed`, `is_ai_mismatched`, `comparable`, `outlier`, `is_duplicated`, `master_property_id`, `is_master_property`, `is_leader`, `is_deduplication_processed` |
+| Timestamps                | `created_at`, `modified_at`, `first_seen_at`, `last_seen_at`, `delisted_at`                                    |
 
----
+### Example response
 
-### Timestamps
+Trimmed: `images` is cut to two of six URLs and `description` is shortened.
 
-| Field           | Type             | Description                                            |
-| --------------- | ---------------- | ------------------------------------------------------ |
-| `created_at`    | datetime         | When the record was created in the Ask Wire database.  |
-| `modified_at`   | datetime         | When the record was last modified.                     |
-| `first_seen_at` | datetime         | When the property was first observed live.             |
-| `last_seen_at`  | datetime         | When the property was last observed live.              |
-| `delisted_at`   | datetime \| null | When the property was taken off market, if applicable. |
-
----
-
-### Seller
-
-| Field          | Type    | Description            |
-| -------------- | ------- | ---------------------- |
-| `id`           | integer | Unique seller ID.      |
-| `display_name` | string  | Seller's display name. |
-
----
-
-### GeoEntity
-
-Returned for `municipality` and `municipal_unit` fields.
-
-| Field         | Type     | Description                          |
-| ------------- | -------- | ------------------------------------ |
-| `id`          | integer  | Unique ID.                           |
-| `name_en`     | string   | Name in English.                     |
-| `name_gr`     | string   | Name in Greek.                       |
-| `code`        | string   | Short code for this geographic unit. |
-| `parent_code` | string   | Code of the parent geographic unit.  |
-| `parent_id`   | integer  | ID of the parent geographic unit.    |
-| `level`       | integer  | Level in the geographic hierarchy.   |
-| `country`     | string   | Country this unit belongs to.        |
-| `created_at`  | datetime | When this record was created.        |
-| `modified_at` | datetime | When this record was last modified.  |
+```json
+{
+  "id": 1327978,
+  "municipality": { "id": 202, "name_en": "Heraklion", "name_gr": "Ηρακλείου" },
+  "municipal_unit": { "id": 733, "name_en": "Heraklion", "name_gr": "Ηρακλείου" },
+  "seller": { "id": 2951, "display_name": "Intrum Hellas" },
+  "images": [
+    "https://d30jx35fjxjw3y.cloudfront.net/images/full/80763341ce92d2e99820ea5a080936e786201ed9.jpg",
+    "https://d30jx35fjxjw3y.cloudfront.net/images/full/99680cc9d001b4d2478f1e15338564cc21fb4e2a.jpg"
+  ],
+  "created_at": "2026-12-01T04:12:50.919846Z",
+  "modified_at": "2026-12-01T04:12:52.768437Z",
+  "polymorphic_type": "listing",
+  "country": "greece",
+  "listing_type": "sale",
+  "source_type": "reo",
+  "source": "intrum",
+  "price": "220000.0000",
+  "url": "https://marketplace.intrum.gr/en/listings/2600",
+  "reference_id": "intrum:PG-1663",
+  "description": "Second-full-floor apartment located in the Mastabas district of Heraklion, Crete, on Psychari Street, a short distance from the city center.<br>  <br>  It forms…",
+  "address": "31, I. Psychari str.",
+  "latitude": "35.329696",
+  "longitude": "25.126845",
+  "coordinates": "SRID=4326;POINT (25.126845 35.329696)",
+  "build_area": "124.00",
+  "land_area": null,
+  "uncovered_veranda_area": null,
+  "covered_veranda_area": null,
+  "price_per_sqm": "1774.1935",
+  "building_floor_count": 6,
+  "construction_year": 1997,
+  "renovated": false,
+  "renovation_year": null,
+  "floor_number": 2,
+  "garage": true,
+  "garden": null,
+  "heating_type": null,
+  "number_of_bedrooms": 3,
+  "number_of_bathrooms": 2,
+  "property_type": "Apartment",
+  "swimming_pool": null,
+  "view": null,
+  "energy_class": "D",
+  "is_live": true,
+  "is_modified": true,
+  "is_public": true,
+  "is_manually_updated": false,
+  "is_ai_updated": true,
+  "is_ai_processed": true,
+  "is_ai_mismatched": true,
+  "outlier": false,
+  "comparable": null,
+  "last_seen_at": "2026-12-01T04:12:47.575567Z",
+  "first_seen_at": "2026-12-01T04:12:47.575567Z",
+  "delisted_at": null,
+  "is_duplicated": false,
+  "master_property_id": null,
+  "is_deduplication_processed": false,
+  "is_master_property": false,
+  "is_leader": true,
+  "polymorphic_ctype": 242,
+  "regional_unit": 59,
+  "region": 12,
+  "neighborhood": null,
+  "tags": []
+}
+```

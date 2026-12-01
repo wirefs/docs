@@ -1,0 +1,141 @@
+---
+title: "List marketability reports"
+description: "Returns your client's marketability reports, newest first."
+openapi: "GET /api/marketability-report/"
+---
+
+## Overview
+
+Returns a paginated list of your client's marketability reports, ordered by `created_at`, newest first. Each item has the same fields as [Get a marketability report](/api-reference/endpoint/marketability-report-get), except that `asset` is an ID instead of a nested object.
+
+Users who can't access all reports see only their own and assigned reports. See [How marketability reports work](/api-reference/endpoint/marketability-reports-overview#who-can-see-what).
+
+<Warning>
+  Each report is about 15 KB. Keep `page_size` small, and avoid `page=all` unless you need every report.
+</Warning>
+
+<Note>
+  This endpoint has no filters or ordering. Unknown query parameters such as `status` or `asset` are ignored. To find reports by asset, location or task status, use [List marketability report tasks](/api-reference/endpoint/marketability-report-tasks-list) with `extended_response=true`.
+</Note>
+
+---
+
+## Query parameters
+
+| Parameter   | Type              | Default | Description                                                                                  |
+| ----------- | ----------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `page`      | integer or `all`  | `1`     | Page number. `all` returns every report as a plain JSON array, without `count` or `results`. |
+| `page_size` | integer           | `10`    | Reports per page.                                                                            |
+
+---
+
+## Example request
+
+```bash
+curl "https://pandora.ask-wire.com/api/marketability-report/?page_size=1" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## Response
+
+| Status | When |
+| --- | --- |
+| `200 OK` | Success. |
+| `403 Forbidden` | Missing or invalid token: `{"detail": "Invalid token"}`. |
+| `404 Not Found` | `page` is past the last page: `{"detail": "Invalid page."}`. |
+
+| Field      | Type           | Description                                                                                         |
+| ---------- | -------------- | --------------------------------------------------------------------------------------------------- |
+| `count`    | integer        | Total number of reports.                                                                            |
+| `next`     | string \| null | URL of the next page.                                                                               |
+| `previous` | string \| null | URL of the previous page.                                                                           |
+| `results`  | array          | Report objects. See [Get a marketability report](/api-reference/endpoint/marketability-report-get#response-fields) for every field. |
+
+Example from a live call, anonymised. The report is trimmed to a selection of fields, `similarity_report` to its main values, and `report_section_status` to three keys:
+
+```json
+{
+  "count": 857,
+  "next": "https://pandora.ask-wire.com/api/marketability-report/?page=2&page_size=1",
+  "previous": null,
+  "results": [
+    {
+      "id": 10544,
+      "similarity_report": {
+        "id": 16158,
+        "kind": "sale",
+        "status": "completed",
+        "price_range": [504567.927576, 616694.133704],
+        "price_sqm_range": [1745.909784, 2133.889736],
+        "adjusted_price": 560631.03064,
+        "adjusted_price_sqm": "1939.8998",
+        "adjusted_rental_price": "2707.1182",
+        "adjusted_rental_yield": "0.0579",
+        "sale_confidence_score": 0.87,
+        "rent_confidence_score": 0.71,
+        "run_configuration": {
+          "radius": 2
+        },
+        "comparables": []
+      },
+      "points_of_interest": [
+        {
+          "name": {
+            "en": "Yperagora Spyros",
+            "el": "Υπεραγορά Σπύρος"
+          },
+          "distance": "0.87",
+          "latitude": 34.95105059999999,
+          "longitude": 33.5795872,
+          "place_type": "supermarket",
+          "selected": true,
+          "id": 147682
+        }
+      ],
+      "ref_asset_id": "DOCS-TEST-001",
+      "status": "draft",
+      "version": "",
+      "property_address": "Docs Test Street 1, 7103 Aradippou, Cyprus",
+      "property_type": "House",
+      "property_build_area": "289.00",
+      "property_land_area": "1428.00",
+      "pricing_liquidity_score": "4.39",
+      "pricing_hotness_score": 0,
+      "marketability_report_static_id": 12203,
+      "marketability_report_task_id": 10482,
+      "region": {
+        "id": 2137,
+        "name_en": "Larnaka",
+        "name_gr": "Λάρνακα"
+      },
+      "municipality": {
+        "id": 2432,
+        "name_en": "Aradippou, Aradippou",
+        "name_gr": "Αραδίππου, Αραδίππου"
+      },
+      "municipal_unit": {
+        "id": 2613,
+        "name_en": "Agios Fanourios",
+        "name_gr": "Άγιος Φανούριος"
+      },
+      "report_section_status": {
+        "executive_summary": true,
+        "economy_overview": true,
+        "real_estate_market_overview": true
+      },
+      "owner": "Example Client",
+      "deleted": false,
+      "notes": null,
+      "created_at": "2026-12-01T08:46:56.313999Z",
+      "modified_at": "2026-12-01T08:47:20.887816Z",
+      "created_by": "00000000-0000-0000-0000-000000000001",
+      "client_id": "cln-xxxxxxxxx",
+      "latitude": 34.95,
+      "longitude": 33.59,
+      "asset": 2036472
+    }
+  ]
+}
+```

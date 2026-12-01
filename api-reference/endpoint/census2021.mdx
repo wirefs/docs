@@ -1,43 +1,189 @@
 ---
 title: "Query Census 2021"
-description: "Retrieve a Census 2021 record for a specific building, identified by geographical code and building block."
+description: "Retrieve the Census 2021 building statistics for the building block at a location in Greece."
 openapi: "GET /api/census2021/{dataset}"
 ---
 
 ## Overview
 
-Returns Census 2021 data for a building identified by its geographical code and building block number. The response is a flat JSON object containing every field of the matched record — the exact shape depends on the requested dataset.
+Returns the Greek 2021 census record for one building block: how many buildings it has, broken down by floors, ground-floor type, basements, construction period, adjacency, material, roof type and use.
 
-Authentication is not enforced at the schema level, but a valid Bearer token is recommended for production integrations.
+Locate the block with **exactly one** of these lookup methods:
+
+| Method                | Parameters                              | How it resolves                                                          |
+| --------------------- | --------------------------------------- | ------------------------------------------------------------------------ |
+| Census identifiers    | `geographical_code` + `building_block`  | Direct database lookup.                                                  |
+| Coordinates           | `lat` + `lon`                           | Resolved to a census block through the Greece GIS worker, then looked up. |
+| Cadastral code        | `kaek`                                  | Resolved to a point inside the parcel, then to a census block.           |
+
+Coverage is Greece only. This endpoint requires a Bearer token. The `Api-Token` header isn't accepted here.
+
+<Note>
+  The path has no trailing slash. `/api/census2021/building_and_characteristics/`
+  returns an HTML `404` page.
+</Note>
 
 ---
 
 ## Path parameters
 
-| Parameter | Type   | Required | Description                                                                               |
-| --------- | ------ | -------- | ----------------------------------------------------------------------------------------- |
-| `dataset` | string | Yes      | Census 2021 dataset to query. Currently only `building_and_characteristics` is supported. |
+| Parameter | Type   | Required | Description                                                                 |
+| --------- | ------ | -------- | --------------------------------------------------------------------------- |
+| `dataset` | string | Yes      | Dataset to query. Only `building_and_characteristics` is available. Any other value returns `400`. |
 
 ---
 
 ## Query parameters
 
-| Parameter           | Type   | Required | Description                                                         |
-| ------------------- | ------ | -------- | ------------------------------------------------------------------- |
-| `geographical_code` | string | Yes      | Geographical code identifying the area (e.g. quarter/village code). |
-| `building_block`    | string | Yes      | Building block number within the geographical area.                 |
+| Parameter           | Type   | Description                                                                                              |
+| ------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
+| `geographical_code` | string | ELSTAT geographic code of the area, for example `4605010101`. Maximum 50 characters. Send with `building_block`. |
+| `building_block`    | string | Building block, **zero-padded to 4 characters** (`0279`, not `279`). Send with `geographical_code`.      |
+| `lat`               | number | Latitude, `-90` to `90`. Send with `lon`.                                                                |
+| `lon`               | number | Longitude, `-180` to `180`. Send with `lat`.                                                             |
+| `kaek`              | string | Parcel KAEK, for example `050095846001`. Maximum 50 characters.                                          |
+
+To find the `geographical_code` and `building_block` for a place, query it once by `lat` + `lon` or `kaek`. The response includes both values.
+
+---
+
+## Example requests
+
+**By census identifiers:**
+
+```bash
+curl -X GET "https://pandora.ask-wire.com/api/census2021/building_and_characteristics?geographical_code=4605010101&building_block=0279" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+**By coordinates** (returns the same record):
+
+```bash
+curl -X GET "https://pandora.ask-wire.com/api/census2021/building_and_characteristics?lat=38.0736&lon=23.8114" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+**By KAEK:**
+
+```bash
+curl -X GET "https://pandora.ask-wire.com/api/census2021/building_and_characteristics?kaek=050095846001" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
 
 ---
 
 ## Response
 
-Returns a flat JSON object. Every field of the matched Census 2021 record is included. The exact fields depend on the requested dataset.
+| Status | Description                                                                                                         |
+| ------ | ------------------------------------------------------------------------------------------------------------------- |
+| `200`  | The census record.                                                                                                  |
+| `400`  | Unsupported `dataset`, an invalid parameter, or not exactly one lookup method.                                      |
+| `403`  | Missing or invalid Bearer token. The API returns `403`, not `401`.                                                  |
+| `404`  | No census block at the coordinates, unknown KAEK, or no record for the block.                                       |
+| `502`  | The census block lookup service failed: `{"error": "Census block lookup failed."}`. Built from the code; not triggered live. |
 
----
+### Response fields
 
-## Example request
+The response is a flat object. All count fields are integers and can be `null`.
 
-```bash
-curl -X GET "https://pandora.ask-wire.com/api/census2021/building_and_characteristics?geographical_code=0123&building_block=045" \
-  -H "Authorization: Bearer YOUR_TOKEN"
+| Field                                   | Type           | Description                                                                                          |
+| --------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------- |
+| `id`                                    | integer        | Record ID.                                                                                           |
+| `created_at`, `modified_at`             | datetime       | Record timestamps.                                                                                   |
+| `geographic_code`                       | string         | ELSTAT geographic code of the area.                                                                  |
+| `building_block`                        | string         | Building block, zero-padded to 4 characters.                                                         |
+| `region`, `regional_unit`, `municipality`, `municipal_unit` | integer \| null | Administrative division IDs (levels 3 to 6).                                                      |
+| `total_buildings`                       | integer        | Buildings in the block.                                                                              |
+| `building_floors_*`                     | integer        | Buildings by floors: `0`, `1`, `2`, `3`, `4_plus`.                                                   |
+| `ground_floor_*`                        | integer        | Buildings by ground-floor type: `walled`, `pilotis`, `basement`.                                     |
+| `basements_*`                           | integer        | Buildings by number of basements: `0`, `1`, `2`.                                                     |
+| `construction_year_*`                   | integer        | Buildings by construction period: `before_1919`, `1919_1945`, `1946_1960`, `1961_1970`, `1971_1980`, `1981_1985`, `1986_1990`, `1991_1995`, `1996_2000`, `2001_2005`, `2006_2010`, `2011_2015`, `2016_plus`, `under_construction`. |
+| `adjacent_building_*`                   | integer        | Buildings that adjoin another building (`yes`) or not (`no`).                                        |
+| `material_*`                            | integer        | Buildings by structural material: `concrete`, `metal`, `wood`, `cinder_block`, `stone`, `other`.     |
+| `roof_*`                                | integer        | Buildings by roof type: `flat`, `slopped_tiles`, `slopped_sheets`, `slopped_other`.                  |
+| `exclusive_use_*`                       | integer        | Single-use buildings: `total`, then by use (see below).                                              |
+| `mixed_use_*`                           | integer        | Mixed-use buildings: `total`, then by use (see below).                                               |
+
+The use suffixes for `exclusive_use_*` and `mixed_use_*` are `residential`, `religious`, `hotel_tourism`, `factory_workshop`, `school`, `tutoring_center`, `social_welfare`, `police_fire_station`, `correctional_facility`, `public_services`, `retail_office`, `culture_conference`, `parking`, `hospital` and `other`. Field names use the spelling `slopped` as returned by the API.
+
+### Example response
+
+Trimmed: the `exclusive_use_*` and `mixed_use_*` fields with a value of `0` are removed. The full record has 79 fields.
+
+```json
+{
+  "id": 160477,
+  "created_at": "2026-07-03T09:25:51.521865Z",
+  "modified_at": "2026-07-03T09:25:51.521877Z",
+  "geographic_code": "4605010101",
+  "building_block": "0279",
+  "total_buildings": 11,
+  "building_floors_0": 4,
+  "building_floors_1": 3,
+  "building_floors_2": 2,
+  "building_floors_3": 0,
+  "building_floors_4_plus": 2,
+  "ground_floor_walled": 11,
+  "ground_floor_pilotis": 0,
+  "ground_floor_basement": 0,
+  "basements_0": 8,
+  "basements_1": 3,
+  "basements_2": 0,
+  "construction_year_before_1919": 0,
+  "construction_year_1919_1945": 0,
+  "construction_year_1946_1960": 0,
+  "construction_year_1961_1970": 1,
+  "construction_year_1971_1980": 4,
+  "construction_year_1981_1985": 2,
+  "construction_year_1986_1990": 2,
+  "construction_year_1991_1995": 1,
+  "construction_year_1996_2000": 1,
+  "construction_year_2001_2005": 0,
+  "construction_year_2006_2010": 0,
+  "construction_year_2011_2015": 0,
+  "construction_year_2016_plus": 0,
+  "construction_year_under_construction": 0,
+  "adjacent_building_yes": 0,
+  "adjacent_building_no": 11,
+  "material_concrete": 10,
+  "material_metal": 0,
+  "material_wood": 1,
+  "material_cinder_block": 0,
+  "material_stone": 0,
+  "material_other": 0,
+  "roof_flat": 6,
+  "roof_slopped_tiles": 4,
+  "roof_slopped_sheets": 1,
+  "roof_slopped_other": 0,
+  "exclusive_use_total": 9,
+  "exclusive_use_residential": 3,
+  "exclusive_use_retail_office": 4,
+  "exclusive_use_parking": 1,
+  "exclusive_use_other": 1,
+  "mixed_use_total": 2,
+  "mixed_use_residential": 1,
+  "mixed_use_retail_office": 1,
+  "region": 13,
+  "regional_unit": 85,
+  "municipality": 241,
+  "municipal_unit": 440
+}
+```
+
+### Error examples
+
+```json
+{ "non_field_errors": ["Provide exactly one lookup method: geographical_code + building_block, lat + lon, or kaek."] }
+```
+
+```json
+{ "error": "Census 2021 dataset 'housing_by_type' is not yet supported." }
+```
+
+```json
+{ "error": "No census block found at this location" }
+```
+
+```json
+{ "error": "No Census 2021 'building_and_characteristics' record found for geographical_code='4605010101' and building_block='279'." }
 ```

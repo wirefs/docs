@@ -1,14 +1,16 @@
 ---
 title: "List regional units"
-description: "Returns a paginated list of regional units (level 4 in the geographic hierarchy)."
+description: "Returns a paginated list of Greek regional units (level 4 in the geographic hierarchy)."
 openapi: "GET /api/regional-units/"
 ---
 
 ## Overview
 
-Regional units sit at level 4 in the Ask Wire geographic hierarchy: region (3) → **regional unit (4)** → municipality (5) → municipal unit (6) → neighborhood.
+Regional units sit at level 4 in the Ask Wire geographic hierarchy: region (3) → **regional unit (4)** → municipality (5) → municipal unit (6) → neighbourhood. Only Greek regional units exist (75 at the time of writing), so `country=cyprus` returns an empty list.
 
-Use this endpoint to discover regional unit IDs for filtering the [List properties](/api-reference/endpoint/get) endpoint via the `regional_unit` parameter.
+Use the returned `id` with the `regional_unit` filter of [List properties](/api-reference/endpoint/get), or as `parent_id` on [List municipalities](/api-reference/endpoint/municipalities).
+
+This endpoint is public: it doesn't require authentication. A Bearer token or `Api-Token` header is ignored, even an invalid one.
 
 ---
 
@@ -16,53 +18,109 @@ Use this endpoint to discover regional unit IDs for filtering the [List properti
 
 ### Pagination
 
-| Parameter   | Type    | Description                           |
-| ----------- | ------- | ------------------------------------- |
-| `page`      | integer | Page number within the result set.    |
-| `page_size` | integer | Number of results to return per page. |
+| Parameter   | Type             | Default | Description                                                                            |
+| ----------- | ---------------- | ------- | -------------------------------------------------------------------------------------- |
+| `page`      | integer or `all` | `1`     | Page number. Send `all` to get every matching row as a plain array, without pagination. |
+| `page_size` | integer          | `10`    | Results per page, capped by a server-side maximum.                                     |
 
 ---
 
 ### Filters
 
-| Parameter     | Type     | Description                                              |
-| ------------- | -------- | -------------------------------------------------------- |
-| `code`        | string   | Filter by the regional unit's short code.                |
-| `country`     | string   | Filter by country. Available values: `greece`, `cyprus`. |
-| `level`       | integer  | Filter by hierarchy level.                               |
-| `name_en`     | string   | Filter by English name.                                  |
-| `name_gr`     | string   | Filter by Greek name.                                    |
-| `parent_code` | array    | Filter by parent code. Multiple values comma-separated.  |
-| `parent_id`   | integer  | Filter by parent geographic unit ID.                     |
-| `created_at`  | datetime | Filter by creation date (ISO 8601).                      |
-| `modified_at` | datetime | Filter by last modified date (ISO 8601).                 |
+All filters are exact, case-sensitive matches.
+
+| Parameter     | Type     | Description                                                                    |
+| ------------- | -------- | ------------------------------------------------------------------------------ |
+| `code`        | string   | Regional unit code, for example `45` (Central Athens).                         |
+| `country`     | string   | `greece` or `cyprus`. Only `greece` returns rows.                              |
+| `name_en`     | string   | English name, for example `Central Athens`.                                    |
+| `name_gr`     | string   | Greek name.                                                                    |
+| `parent_code` | array    | Parent region codes, comma-separated, for example `351` (Attica).             |
+| `parent_id`   | integer  | Parent region ID, for example `13` (Attica).                                   |
+| `level`       | integer  | Hierarchy level. Every row is level `4`, so any other value returns nothing.   |
+| `created_at`  | datetime | Exact creation timestamp (ISO 8601).                                           |
+| `modified_at` | datetime | Exact last-modified timestamp (ISO 8601).                                      |
 
 ---
 
-## Response fields
+## Example request
 
-### Pagination wrapper
-
-| Field      | Type           | Description                                      |
-| ---------- | -------------- | ------------------------------------------------ |
-| `count`    | integer        | Total number of results across all pages.        |
-| `next`     | string \| null | URL of the next page, or `null` if on last page. |
-| `previous` | string \| null | URL of the previous page, or `null` if on first. |
-| `results`  | array          | Array of regional unit objects.                  |
+```bash
+curl -X GET "https://pandora.ask-wire.com/api/regional-units/?parent_id=13&page_size=2"
+```
 
 ---
 
-### Regional unit object
+## Response
 
-| Field         | Type     | Description                                               |
-| ------------- | -------- | --------------------------------------------------------- |
-| `id`          | integer  | Unique ID.                                                |
-| `name_en`     | string   | Name in English.                                          |
-| `name_gr`     | string   | Name in Greek.                                            |
-| `code`        | string   | Short code for this regional unit.                        |
-| `parent_code` | string   | Code of the parent region.                                |
-| `parent_id`   | integer  | ID of the parent region.                                  |
-| `level`       | integer  | Level in the geographic hierarchy (4 for regional units). |
-| `country`     | string   | Country this unit belongs to (e.g. `greece`, `cyprus`).   |
-| `created_at`  | datetime | When this record was created.                             |
-| `modified_at` | datetime | When this record was last modified.                       |
+| Status | Description                                                                     |
+| ------ | ------------------------------------------------------------------------------- |
+| `200`  | Paginated regional units, or a plain array when `page=all`.                     |
+| `400`  | Invalid filter value, for example `{"created_at": ["Enter a valid date/time."]}`. |
+| `404`  | `page` is past the last page: `{"detail": "Invalid page."}`.                    |
+
+### Response fields
+
+#### Pagination wrapper
+
+Not present when you send `page=all`.
+
+| Field      | Type           | Description                                            |
+| ---------- | -------------- | ------------------------------------------------------ |
+| `count`    | integer        | Total number of matching regional units.               |
+| `next`     | string \| null | URL of the next page, or `null` on the last page.      |
+| `previous` | string \| null | URL of the previous page, or `null` on the first page. |
+| `results`  | array          | Regional unit objects.                                 |
+
+The `next` and `previous` URLs use `http://`; switch them to `https://` before you follow them.
+
+#### Regional unit object
+
+| Field         | Type            | Description                          |
+| ------------- | --------------- | ------------------------------------ |
+| `id`          | integer         | Regional unit ID.                    |
+| `name_en`     | string \| null  | Name in English.                     |
+| `name_gr`     | string \| null  | Name in Greek.                       |
+| `code`        | string          | Regional unit code.                  |
+| `parent_code` | string \| null  | Code of the parent region.           |
+| `parent_id`   | integer \| null | ID of the parent region.             |
+| `level`       | integer         | Always `4`.                          |
+| `country`     | string          | Always `greece`.                     |
+| `created_at`  | datetime        | When the record was created.         |
+| `modified_at` | datetime        | When the record was last modified.   |
+
+### Example response
+
+```json
+{
+  "count": 8,
+  "next": "http://pandora.ask-wire.com/api/regional-units/?page=2&page_size=2&parent_id=13",
+  "previous": null,
+  "results": [
+    {
+      "id": 62,
+      "created_at": "2023-06-27T12:31:35.703724Z",
+      "modified_at": "2023-06-27T12:31:35.703744Z",
+      "country": "greece",
+      "parent_id": 13,
+      "name_gr": "Ανατολικής Αττικής",
+      "name_en": "East Attica",
+      "level": 4,
+      "code": "49",
+      "parent_code": "351"
+    },
+    {
+      "id": 63,
+      "created_at": "2023-06-27T12:31:36.011830Z",
+      "modified_at": "2023-06-27T12:31:36.011862Z",
+      "country": "greece",
+      "parent_id": 13,
+      "name_gr": "Πειραιώς",
+      "name_en": "Piraeus",
+      "level": 4,
+      "code": "51",
+      "parent_code": "351"
+    }
+  ]
+}
+```

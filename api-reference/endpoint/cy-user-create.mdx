@@ -1,0 +1,126 @@
+---
+title: "Register a user"
+description: "Self-service sign-up that creates a new Ask Wire user account."
+openapi: "POST /core/user/"
+---
+
+## Overview
+
+Creates a user account. This is the self-service sign-up endpoint, so it doesn't require a token.
+
+In one request, the API:
+
+1. Creates the user.
+2. Assigns the permission set that matches `permission_group`.
+3. Assigns a subscription for that group.
+4. Places the user in a new organisation (client).
+5. Links an existing `ilist` seller with the same email address, if there is one, to the new organisation.
+6. Sends a free-trial welcome email for `registered_greece`, `registered_cyprus` and `registered_cyprus_with_txns`.
+
+Steps 1–4 run in one database transaction. If any of them fails, no user is created. Steps 5 and 6 run afterwards: if one of them fails, the API still returns `400`, but the account already exists.
+
+The route sits under `/core/`, but it isn't Cyprus-specific. `permission_group` selects Greece or Cyprus.
+
+<Warning>
+  This endpoint wasn't called live, because each call creates a permanent
+  account and can send an email. Everything on this page comes from the code.
+</Warning>
+
+---
+
+## Request body
+
+| Field              | Type   | Required | Description                                                                                   |
+| ------------------ | ------ | -------- | --------------------------------------------------------------------------------------------- |
+| `email`            | string | Yes      | Email address. Must not be empty.                                                             |
+| `phone_number`     | string | Yes      | Phone number in international format with the country code, for example `+35799000001`. Must be unique across all users. |
+| `permission_group` | string | Yes      | Sign-up programme. See the values below.                                                      |
+| `name`             | string | No       | First name.                                                                                   |
+| `surname`          | string | No       | Last name.                                                                                    |
+| `company`          | string | No       | Company name.                                                                                 |
+| `meta`             | object | No       | Professional registration details: `registration_number`, `licence_number`, `etek_number`. Each is optional and accepts `null` or an empty string. |
+
+`permission_group` values:
+
+| Value                          | Programme                                  |
+| ------------------------------ | ------------------------------------------ |
+| `registered_greece`            | Greece sign-up.                            |
+| `registered_cyprus`            | Cyprus sign-up.                            |
+| `registered_cyprus_with_txns`  | Cyprus sign-up with transaction access.    |
+| `gr_agents_tier_1` to `gr_agents_tier_3` | Greece agent tiers.              |
+| `cy_agents_tier_1` to `cy_agents_tier_3` | Cyprus agent tiers.              |
+
+---
+
+## Example request
+
+```bash
+curl -X POST "https://pandora.ask-wire.com/core/user/" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "jane.doe@example.com",
+    "phone_number": "+35799000001",
+    "name": "Jane",
+    "surname": "Doe",
+    "company": "Example Client",
+    "permission_group": "registered_cyprus",
+    "meta": {
+      "registration_number": null,
+      "licence_number": null,
+      "etek_number": null
+    }
+  }'
+```
+
+---
+
+## Response
+
+| Status            | Description                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------- |
+| `201 Created`     | Account created. The body echoes the validated input.                               |
+| `400 Bad Request` | Any failure: validation errors, a phone number that's already registered, or a setup step that failed. |
+
+### Response fields
+
+The `201` body contains `email`, `phone_number`, `name`, `surname`, `company`, `permission_group`, `meta` and `access`. If you didn't send them, `name`, `surname` and `company` come back as `null`, `meta` is left out, and `access` shows its default. `phone_number` is returned in E.164 format.
+
+<Note>
+  The generated OpenAPI schema says the `201` body includes `id` and
+  `client_id`. From the code, it doesn't: the response is built from the
+  validated input, not from the saved user. To find the new user's ID, sign in
+  as that user and call [List organisation users](/api-reference/endpoint/cy-user-get).
+</Note>
+
+### Errors
+
+Every error returns `400` with a single `Error` string, not the usual per-field object. Validation errors arrive as the string form of the field errors:
+
+```json
+{
+  "Error": "{'permission_group': [ErrorDetail(string='This field is required.', code='required')]}"
+}
+```
+
+### Example response
+
+<Note>
+  Example built from the serializer, not from a live call.
+</Note>
+
+```json
+{
+  "email": "jane.doe@example.com",
+  "phone_number": "+35799000001",
+  "name": "Jane",
+  "surname": "Doe",
+  "company": "Example Client",
+  "permission_group": "registered_cyprus",
+  "meta": {
+    "registration_number": null,
+    "licence_number": null,
+    "etek_number": null
+  },
+  "access": "Trial (self signup)"
+}
+```
